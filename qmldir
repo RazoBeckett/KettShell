@@ -6,6 +6,11 @@ BrightnessPanel 1.0 components/bar/BrightnessPanel.qml
 Clock 1.0 components/bar/Clock.qml
 Network 1.0 components/bar/Network.qml
 Volume 1.0 components/bar/Volume.qml
+AudioConfigTab 1.0 components/bar/AudioConfigTab.qml
+AudioDeviceCard 1.0 components/bar/AudioDeviceCard.qml
+AudioInputTab 1.0 components/bar/AudioInputTab.qml
+AudioMixerTab 1.0 components/bar/AudioMixerTab.qml
+AudioOutputTab 1.0 components/bar/AudioOutputTab.qml
 VolumePanel 1.0 components/bar/VolumePanel.qml
 WifiPanel 1.0 components/bar/WifiPanel.qml
 Workspaces 1.0 components/bar/Workspaces.qml
