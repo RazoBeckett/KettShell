@@ -17,7 +17,7 @@ reads/writes the `Settings` singleton, which persists to `kettshell.json`.
 - `SettingsRow.qml` — one row: title plus subtitle on the left, a
   caller-supplied control in a 240px box on the right.
 - `UiTab.qml`, `WallpaperTab.qml`, `FontsTab.qml`, `AITab.qml`, `AboutTab.qml` — the five pages.
-- `BarModulesList.qml` — the reorderable module visibility list inside the UI page.
+- `BarModulesList.qml` — the horizontal reorderable module visibility list inside the UI page.
 
 All settings types are registered in the root `qmldir`, and `shell.qml`
 instantiates `SettingsWindow {}` next to `Background`.

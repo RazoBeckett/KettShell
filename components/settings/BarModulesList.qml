@@ -14,7 +14,7 @@ Item {
   ]
 
   implicitWidth: moduleList.implicitWidth
-  implicitHeight: moduleList.contentHeight
+  implicitHeight: 64
 
   function catalogItem(moduleId) {
     for (let item of root.catalog) {
@@ -47,7 +47,7 @@ Item {
         moduleId: item.id,
         label: item.label,
         icon: item.icon,
-        enabled: root.isVisible(item.id)
+        moduleEnabled: root.isVisible(item.id)
       })
     }
   }
@@ -61,13 +61,13 @@ Item {
   function saveVisibility() {
     let ids = []
     for (let i = 0; i < itemsModel.count; i++) {
-      if (itemsModel.get(i).enabled) ids.push(itemsModel.get(i).moduleId)
+      if (itemsModel.get(i).moduleEnabled) ids.push(itemsModel.get(i).moduleId)
     }
     Settings.ui.moduleVisibility = ids.join(",")
   }
 
   function setEnabled(index, enabled) {
-    itemsModel.setProperty(index, "enabled", enabled)
+    itemsModel.setProperty(index, "moduleEnabled", enabled)
     root.saveVisibility()
   }
 
@@ -85,24 +85,26 @@ Item {
 
   ListView {
     id: moduleList
-    anchors.fill: parent
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: root.implicitHeight
     spacing: 6
-    interactive: false
-    clip: false
+    orientation: ListView.Horizontal
+    interactive: true
+    clip: true
     model: itemsModel
-    implicitWidth: 240
-    implicitHeight: contentHeight
+    implicitWidth: contentWidth
 
     delegate: Item {
       id: delegateRoot
       required property string moduleId
       required property string label
       required property string icon
-      required property bool enabled
+      required property bool moduleEnabled
       required property int index
 
-      width: moduleList.width
-      height: 48
+      width: 132
+      height: moduleList.height
       property bool dropHovered: false
 
       DropArea {
@@ -122,14 +124,17 @@ Item {
 
       Rectangle {
         id: card
-        anchors.fill: parent
+        x: 0
+        y: 0
+        width: parent.width
+        height: parent.height
         radius: Settings.rounding.md
         color: delegateRoot.dropHovered
           ? Colors.blue
-          : (enabled ? Colors.card : Colors.surface)
+          : (delegateRoot.moduleEnabled ? Colors.card : Colors.surface)
         border.color: dragHandle.drag.active ? Colors.blue : Colors.border
         border.width: 1
-        opacity: dragHandle.drag.active ? 0.86 : (enabled ? 1 : 0.68)
+        opacity: dragHandle.drag.active ? 0.86 : (delegateRoot.moduleEnabled ? 1 : 0.68)
         z: dragHandle.drag.active ? 4 : 1
         property int originalIndex: -1
 
@@ -140,38 +145,52 @@ Item {
           id: cardClick
           anchors.fill: parent
           cursorShape: Qt.PointingHandCursor
-          onClicked: root.setEnabled(delegateRoot.index, !delegateRoot.enabled)
+          onClicked: root.setEnabled(delegateRoot.index, !delegateRoot.moduleEnabled)
         }
 
-        RowLayout {
+        ColumnLayout {
           anchors.fill: parent
-          anchors.leftMargin: 10
-          anchors.rightMargin: 10
-          spacing: 10
+          anchors.margins: 8
+          spacing: 4
 
-          Text {
-            text: delegateRoot.icon
-            color: delegateRoot.enabled ? Colors.foreground : Colors.white
-            font.family: Typography.icons.family
-            font.pixelSize: 16
-          }
-
-          Label {
-            text: delegateRoot.label
-            color: delegateRoot.enabled ? Colors.foreground : Colors.white
+          RowLayout {
             Layout.fillWidth: true
+            spacing: 6
+
+            Text {
+              text: delegateRoot.icon
+              color: delegateRoot.moduleEnabled ? Colors.foreground : Colors.white
+              font.family: Typography.icons.family
+              font.pixelSize: 16
+            }
+
+            Label {
+              text: delegateRoot.label
+              color: delegateRoot.moduleEnabled ? Colors.foreground : Colors.white
+              Layout.fillWidth: true
+              elide: Text.ElideRight
+            }
           }
 
-          Toggle {
-            checked: delegateRoot.enabled
-            onToggled: checked => root.setEnabled(delegateRoot.index, checked)
-          }
+          RowLayout {
+            Layout.fillWidth: true
 
-          Text {
-            text: "dots-six-vertical"
-            color: dragHandle.containsMouse ? Colors.foreground : Colors.white
-            font.family: Typography.icons.family
-            font.pixelSize: 18
+            Item { Layout.fillWidth: true }
+
+            Toggle {
+              checked: delegateRoot.moduleEnabled
+              Layout.preferredWidth: 44
+              Layout.preferredHeight: 24
+              onToggled: checked => root.setEnabled(delegateRoot.index, checked)
+            }
+
+            Text {
+              text: "dots-six-vertical"
+              color: dragHandle.containsMouse ? Colors.foreground : Colors.white
+              font.family: Typography.icons.family
+              font.pixelSize: 18
+              Layout.leftMargin: 4
+            }
           }
         }
 
@@ -182,9 +201,9 @@ Item {
           anchors.bottom: parent.bottom
           anchors.right: parent.right
           hoverEnabled: true
-          cursorShape: Qt.SizeVerCursor
+          cursorShape: Qt.SizeHorCursor
           drag.target: card
-          drag.axis: Drag.YAxis
+          drag.axis: Drag.XAxis
 
           onPressed: card.originalIndex = delegateRoot.index
           onReleased: {

@@ -220,6 +220,7 @@ ColumnLayout {
 
     BarModulesList {
       Layout.fillWidth: true
+      Layout.preferredHeight: 64
       Layout.topMargin: 4
     }
   }
