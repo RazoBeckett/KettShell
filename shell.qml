@@ -147,6 +147,7 @@ Scope {
         anchors.bottom: isBottom || isLeft || isRight
         anchors.left: isHorizontal || isLeft
         anchors.right: isHorizontal || isRight
+        margins.bottom: isBottom ? Sizing.barMargin : 0
 
         implicitHeight: isHorizontal ? Sizing.barHeight : 0
         implicitWidth: isHorizontal ? 0 : Sizing.barHeight
