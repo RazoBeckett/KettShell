@@ -3,7 +3,36 @@ import QtQuick
 import QtQuick.Layouts
 
 ColumnLayout {
+  id: root
   spacing: 4
+
+  readonly property bool horizontalBar: Settings.ui.barLocation === "top" || Settings.ui.barLocation === "bottom"
+  readonly property var positionSegments: horizontalBar ? ["left", "center", "right"] : ["top", "center", "bottom"]
+
+  function currentPosition(kind) {
+    let value = kind === "window" ? Settings.ui.windowNumbersPosition : Settings.ui.modulesPosition
+    if (positionSegments.indexOf(value) >= 0) return value
+    return kind === "window" ? (horizontalBar ? "left" : "bottom") : (horizontalBar ? "right" : "top")
+  }
+
+  function positionIndex(value) {
+    let index = positionSegments.indexOf(value)
+    return index >= 0 ? index : (horizontalBar ? 0 : 2)
+  }
+
+  function setPosition(kind, index) {
+    let next = positionSegments[index]
+    let windowPosition = root.currentPosition("window")
+    let modulePosition = root.currentPosition("modules")
+
+    if (kind === "window") {
+      if (next === modulePosition) Settings.ui.modulesPosition = windowPosition
+      Settings.ui.windowNumbersPosition = next
+    } else {
+      if (next === windowPosition) Settings.ui.windowNumbersPosition = modulePosition
+      Settings.ui.modulesPosition = next
+    }
+  }
 
   SettingsRow {
     title: "Genie animation"
@@ -77,7 +106,7 @@ ColumnLayout {
     }
 
     Label {
-      text: "Bar position, clock format, and custom command/tags shown on the bar."
+      text: "Bar position, clock format, window numbers, and module layout."
       color: Colors.white
       Layout.fillWidth: true
       wrapMode: Text.WordWrap
@@ -124,114 +153,74 @@ ColumnLayout {
     }
 
     SettingsRow {
-      title: "Custom command"
-      subtitle: "Command executed when the custom tag is clicked"
+      title: "Window numbers"
+      subtitle: "Show workspace numbers in the bar"
       Layout.fillWidth: true
       Layout.topMargin: 6
 
-      Item {
-        Layout.preferredWidth: 240
-        Layout.preferredHeight: 32
+      Rectangle {
+        Layout.preferredWidth: 44
+        Layout.preferredHeight: 24
         Layout.alignment: Qt.AlignVCenter
+        color: Colors.transparent
+        border.color: Colors.border
+        border.width: 1
+        radius: Settings.rounding.md
 
-        RowLayout {
+        Toggle {
           anchors.fill: parent
-          spacing: 0
-
-          Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 32
-            radius: Settings.rounding.md
-            color: fieldMa.containsMouse ? Colors.surface : Colors.transparent
-            border.color: Colors.border
-            border.width: 1
-            Behavior on color { ColorAnimation { duration: 150 } }
-
-            TextInput {
-              id: cmdField
-              anchors.fill: parent
-              anchors.leftMargin: 10
-              anchors.rightMargin: 10
-              clip: true
-              selectByMouse: true
-              text: Settings.ui.customCommand
-              verticalAlignment: TextInput.AlignVCenter
-              color: Colors.foreground
-              font.family: Typography.sans.family
-              font.pixelSize: Typography.sizeSM
-              font.weight: Typography.sans.weight
-              onAccepted: Settings.ui.customCommand = text
-              Keys.onEscapePressed: event => {
-                text = Settings.ui.customCommand
-                event.accepted = true
-              }
-            }
-
-            MouseArea {
-              id: fieldMa
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: cmdField.forceActiveFocus()
-            }
-          }
+          checked: Settings.ui.windowNumbersVisible
+          onToggled: checked => Settings.ui.windowNumbersVisible = checked
         }
       }
     }
 
     SettingsRow {
-      title: "Custom tags"
-      subtitle: "Tags shown on the bar, separated by spaces"
+      title: "Window number position"
+      subtitle: "Choose where workspace numbers sit on the bar"
       Layout.fillWidth: true
 
-      Item {
-        Layout.preferredWidth: 240
-        Layout.preferredHeight: 32
-        Layout.alignment: Qt.AlignVCenter
-
-        RowLayout {
-          anchors.fill: parent
-          spacing: 0
-
-          Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 32
-            radius: Settings.rounding.md
-            color: tagsFieldMa.containsMouse ? Colors.surface : Colors.transparent
-            border.color: Colors.border
-            border.width: 1
-            Behavior on color { ColorAnimation { duration: 150 } }
-
-            TextInput {
-              id: tagsField
-              anchors.fill: parent
-              anchors.leftMargin: 10
-              anchors.rightMargin: 10
-              clip: true
-              selectByMouse: true
-              text: Settings.ui.customTags
-              verticalAlignment: TextInput.AlignVCenter
-              color: Colors.foreground
-              font.family: Typography.sans.family
-              font.pixelSize: Typography.sizeSM
-              font.weight: Typography.sans.weight
-              onAccepted: Settings.ui.customTags = text
-              Keys.onEscapePressed: event => {
-                text = Settings.ui.customTags
-                event.accepted = true
-              }
-            }
-
-            MouseArea {
-              id: tagsFieldMa
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: tagsField.forceActiveFocus()
-            }
-          }
-        }
+      SegmentedControl {
+        segments: root.positionSegments
+        currentIndex: root.positionIndex(root.currentPosition("window"))
+        Layout.fillWidth: true
+        Layout.preferredHeight: 28
+        onSelected: index => root.setPosition("window", index)
       }
+    }
+
+    Label {
+      text: "Bar modules"
+      color: Colors.foreground
+      weight: Font.DemiBold
+      Layout.fillWidth: true
+      Layout.topMargin: 10
+    }
+
+    Label {
+      text: "Drag to reorder modules. Click a module or toggle to show or hide it."
+      color: Colors.white
+      Layout.fillWidth: true
+      wrapMode: Text.WordWrap
+    }
+
+    SettingsRow {
+      title: "Module position"
+      subtitle: "Window numbers and modules cannot share a position"
+      Layout.fillWidth: true
+
+      SegmentedControl {
+        segments: root.positionSegments
+        currentIndex: root.positionIndex(root.currentPosition("modules"))
+        Layout.fillWidth: true
+        Layout.preferredHeight: 28
+        onSelected: index => root.setPosition("modules", index)
+      }
+    }
+
+    BarModulesList {
+      Layout.fillWidth: true
+      Layout.topMargin: 4
     }
   }
 }
