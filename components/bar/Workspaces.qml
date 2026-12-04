@@ -6,8 +6,9 @@ import QtQuick.Layouts
 
 Item {
   id: root
-  implicitWidth: layout.implicitWidth
-  implicitHeight: Sizing.barHeight
+  property bool vertical: false
+  implicitWidth: vertical ? Sizing.barHeight : layout.implicitWidth
+  implicitHeight: vertical ? layout.implicitHeight : Sizing.barHeight
 
   readonly property var sortedWorkspaces: [...Hyprland.workspaces.values].sort((a, b) => a.id - b.id)
   readonly property int focusedId: Hyprland.focusedWorkspace?.id ?? -1
@@ -54,10 +55,12 @@ Item {
 
   Component.onCompleted: if (focusedId !== -1) { showIndicator = true; hideTimer.restart() }
 
-  RowLayout {
+  GridLayout {
     id: layout
     anchors.fill: parent
-    spacing: 0
+    columns: root.vertical ? 1 : -1
+    rowSpacing: 0
+    columnSpacing: 0
 
     Repeater {
       id: wsRepeater
@@ -125,10 +128,10 @@ Item {
   // sliding pill indicator — glides between numbers like iOS dots / macOS tab, auto-hides after 1s
   Rectangle {
     id: indicator
-    height: 3
-    y: root.height - height
-    width: root.activeItem ? root.activeItem.width : 0
-    x: root.activeItem ? root.activeItem.x : 0
+    width: root.vertical ? 3 : (root.activeItem ? root.activeItem.width : 0)
+    height: root.vertical ? (root.activeItem ? root.activeItem.height : 0) : 3
+    y: root.vertical ? (root.activeItem ? root.activeItem.y : 0) : root.height - height
+    x: root.vertical ? root.width - width : (root.activeItem ? root.activeItem.x : 0)
     color: Colors.foreground
     opacity: root.showIndicator && root.activeItem !== null ? 1 : 0
     visible: opacity > 0

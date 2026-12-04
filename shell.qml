@@ -69,12 +69,27 @@ Scope {
         id: barWindow
         screen: screenScope.modelData
 
-        anchors {
-          top: true
-          left: true
-          right: true
-        }
-        implicitHeight: Sizing.barHeight
+        readonly property string barLocation: Settings.ui.barLocation === "bottom"
+          ? "bottom"
+          : Settings.ui.barLocation === "left"
+            ? "left"
+            : Settings.ui.barLocation === "right"
+              ? "right"
+              : "top"
+        readonly property bool isTop: barLocation === "top"
+        readonly property bool isBottom: barLocation === "bottom"
+        readonly property bool isLeft: barLocation === "left"
+        readonly property bool isRight: barLocation === "right"
+        readonly property bool isHorizontal: isTop || isBottom
+
+        anchors.top: isTop || isLeft || isRight
+        anchors.bottom: isBottom || isLeft || isRight
+        anchors.left: isHorizontal || isLeft
+        anchors.right: isHorizontal || isRight
+
+        implicitHeight: isHorizontal ? Sizing.barHeight : 0
+        implicitWidth: isHorizontal ? 0 : Sizing.barHeight
+
         color: Colors.transparent
 
         Item {
@@ -90,6 +105,8 @@ Scope {
           }
 
           RowLayout {
+            id: horizontalBar
+            visible: barWindow.isHorizontal
             anchors.fill: parent
             anchors.leftMargin: Sizing.barMargin
             anchors.rightMargin: Sizing.barMargin
@@ -126,42 +143,93 @@ Scope {
               }
             }
           }
+
+          ColumnLayout {
+            id: verticalBar
+            visible: !barWindow.isHorizontal
+            anchors.fill: parent
+            anchors.topMargin: Sizing.barMargin
+            anchors.bottomMargin: Sizing.barMargin
+            spacing: Sizing.moduleSpacing
+
+            ColumnLayout {
+              Layout.alignment: Qt.AlignHCenter
+              spacing: Sizing.moduleSpacing
+
+              Brightness {
+                id: verticalBrightnessPill
+                shell: root
+                barWindow: barWindow
+                Layout.alignment: Qt.AlignHCenter
+              }
+              Volume {
+                id: verticalVolumePill
+                shell: root
+                barWindow: barWindow
+                Layout.alignment: Qt.AlignHCenter
+              }
+              Network {
+                id: verticalNetworkPill
+                shell: root
+                barWindow: barWindow
+                Layout.alignment: Qt.AlignHCenter
+              }
+              Battery {
+                id: verticalBatteryPill
+                shell: root
+                showPercentage: false
+                Layout.alignment: Qt.AlignHCenter
+              }
+              Clock {
+                barWindow: barWindow
+                vertical: true
+                Layout.alignment: Qt.AlignHCenter
+              }
+            }
+
+            Item { Layout.fillHeight: true }
+
+            Workspaces {
+              vertical: true
+              Layout.alignment: Qt.AlignHCenter
+            }
+          }
         }
       }
 
       WifiPanel {
-        anchorItem: networkPill
+        anchorItem: barWindow.isHorizontal ? networkPill : verticalNetworkPill
         barWindow: barWindow
         shell: root
-        open: root.activePopoutKind === "wifi" && root.activePopoutOwner === networkPill && NetworkMenuState.visible
+        open: root.activePopoutKind === "wifi" && NetworkMenuState.visible
       }
 
       BluetoothPanel {
-        anchorItem: networkPill
+        anchorItem: barWindow.isHorizontal ? networkPill : verticalNetworkPill
         barWindow: barWindow
         shell: root
-        open: root.activePopoutKind === "bluetooth" && root.activePopoutOwner === networkPill && BluetoothMenuState.visible
+        open: root.activePopoutKind === "bluetooth" && BluetoothMenuState.visible
       }
 
       VolumePanel {
-        anchorItem: volumePill
+        anchorItem: barWindow.isHorizontal ? volumePill : verticalVolumePill
         barWindow: barWindow
         shell: root
-        open: root.activePopoutKind === "volume" && root.activePopoutOwner === volumePill
+        open: root.activePopoutKind === "volume"
       }
 
       BrightnessPanel {
-        anchorItem: brightnessPill
+        anchorItem: barWindow.isHorizontal ? brightnessPill : verticalBrightnessPill
         barWindow: barWindow
         shell: root
-        open: root.activePopoutKind === "brightness" && root.activePopoutOwner === brightnessPill
+        open: root.activePopoutKind === "brightness"
       }
 
       BatteryPanel {
-        anchorItem: batteryPill
+        anchorItem: barWindow.isHorizontal ? batteryPill : verticalBatteryPill
         barWindow: barWindow
         shell: root
-        open: root.activePopoutKind === "battery" && root.activePopoutOwner === batteryPill
+        open: root.activePopoutKind === "battery"
       }
     }
   }

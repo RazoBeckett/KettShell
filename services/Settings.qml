@@ -50,6 +50,10 @@ Singleton {
         property string fontFamily: "SF Pro Text"
         property string monoFamily: "JetBrains Mono"
         property real fontScale: 13
+        property string barLocation: "top"
+        property string clockFormat: "24"
+        property string customCommand: ""
+        property string customTags: ""
       }
 
       property JsonObject ai: JsonObject {
