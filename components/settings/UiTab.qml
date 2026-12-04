@@ -198,7 +198,7 @@ ColumnLayout {
     }
 
     Label {
-      text: "Drag to reorder modules. Click a module or toggle to show or hide it."
+      text: "Drag the handle to reorder modules. Click a card to show or hide it."
       color: Colors.white
       Layout.fillWidth: true
       wrapMode: Text.WordWrap

@@ -105,22 +105,6 @@ Item {
 
       width: 132
       height: moduleList.height
-      property bool dropHovered: false
-
-      DropArea {
-        id: dropArea
-        anchors.fill: parent
-        z: 3
-
-        onEntered: delegateRoot.dropHovered = true
-        onExited: delegateRoot.dropHovered = false
-        onDropped: function(drop) {
-          delegateRoot.dropHovered = false
-          if (drop.source && drop.source.originalIndex !== undefined) {
-            root.moveItem(drop.source.originalIndex, delegateRoot.index)
-          }
-        }
-      }
 
       Rectangle {
         id: card
@@ -129,9 +113,7 @@ Item {
         width: parent.width
         height: parent.height
         radius: Settings.rounding.md
-        color: delegateRoot.dropHovered
-          ? Colors.blue
-          : (delegateRoot.moduleEnabled ? Colors.card : Colors.surface)
+        color: delegateRoot.moduleEnabled ? Colors.card : Colors.surface
         border.color: dragHandle.drag.active ? Colors.blue : Colors.border
         border.width: 1
         opacity: dragHandle.drag.active ? 0.86 : (delegateRoot.moduleEnabled ? 1 : 0.68)
@@ -177,13 +159,6 @@ Item {
 
             Item { Layout.fillWidth: true }
 
-            Toggle {
-              checked: delegateRoot.moduleEnabled
-              Layout.preferredWidth: 44
-              Layout.preferredHeight: 24
-              onToggled: checked => root.setEnabled(delegateRoot.index, checked)
-            }
-
             Text {
               text: "dots-six-vertical"
               color: dragHandle.containsMouse ? Colors.foreground : Colors.white
@@ -207,8 +182,16 @@ Item {
 
           onPressed: card.originalIndex = delegateRoot.index
           onReleased: {
+            if (card.originalIndex >= 0) {
+              let center = delegateRoot.x + card.x + card.width / 2
+              let step = card.width + moduleList.spacing
+              let target = Math.round((center - card.width / 2) / step)
+              target = Math.max(0, Math.min(itemsModel.count - 1, target))
+              root.moveItem(card.originalIndex, target)
+            }
             card.x = 0
             card.y = 0
+            card.originalIndex = -1
           }
         }
 
