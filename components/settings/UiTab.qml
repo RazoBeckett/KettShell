@@ -8,6 +8,7 @@ ColumnLayout {
 
   readonly property bool horizontalBar: Settings.ui.barLocation === "top" || Settings.ui.barLocation === "bottom"
   readonly property var positionSegments: horizontalBar ? ["left", "center", "right"] : ["top", "center", "bottom"]
+  property bool topBarExpanded: true
 
   function currentPosition(kind) {
     let value = kind === "window" ? Settings.ui.windowNumbersPosition : Settings.ui.modulesPosition
@@ -97,131 +98,183 @@ ColumnLayout {
     Layout.topMargin: 10
     spacing: 6
 
-    Label {
-      text: "Top Bar"
-      color: Colors.foreground
-      weight: Font.DemiBold
+    Item {
+      id: topBarHeader
       Layout.fillWidth: true
-      elide: Text.ElideRight
-    }
+      implicitHeight: headerRow.implicitHeight
 
-    Label {
-      text: "Bar position, clock format, window numbers, and module layout."
-      color: Colors.white
-      Layout.fillWidth: true
-      wrapMode: Text.WordWrap
-      elide: Text.ElideRight
-    }
+      RowLayout {
+        id: headerRow
+        anchors.fill: parent
+        spacing: 8
 
-    SettingsRow {
-      title: "Bar location"
-      subtitle: "Where the panel sits on each screen"
-      Layout.fillWidth: true
-      Layout.topMargin: 6
-
-      SegmentedControl {
-        segments: ["top", "bottom", "left", "right"]
-        currentIndex: {
-          if (Settings.ui.barLocation === "bottom") return 1
-          if (Settings.ui.barLocation === "left") return 2
-          if (Settings.ui.barLocation === "right") return 3
-          return 0
+        Text {
+          text: root.topBarExpanded ? "caret-down" : "caret-right"
+          color: Colors.foreground
+          font.family: Typography.icons.family
+          font.pixelSize: 16
+          Layout.preferredWidth: 16
+          horizontalAlignment: Text.AlignHCenter
         }
-        Layout.fillWidth: true
-        Layout.preferredHeight: 28
-        onSelected: i => {
-          if (i === 0) Settings.ui.barLocation = "top"
-          else if (i === 1) Settings.ui.barLocation = "bottom"
-          else if (i === 2) Settings.ui.barLocation = "left"
-          else Settings.ui.barLocation = "right"
+
+        Label {
+          text: "Top Bar"
+          color: Colors.foreground
+          weight: Font.DemiBold
+          Layout.fillWidth: true
+          elide: Text.ElideRight
         }
       }
-    }
 
-    SettingsRow {
-      title: "Clock format"
-      subtitle: "Twenty four hours or twelve hours"
-      Layout.fillWidth: true
-
-      SegmentedControl {
-        segments: ["24h", "12h"]
-        currentIndex: Settings.ui.clockFormat === "12" ? 1 : 0
-        Layout.fillWidth: true
-        Layout.preferredHeight: 28
-        onSelected: i => Settings.ui.clockFormat = i === 0 ? "24" : "12"
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.topBarExpanded = !root.topBarExpanded
       }
     }
 
-    SettingsRow {
-      title: "Window numbers"
-      subtitle: "Show workspace numbers in the bar"
+    Item {
+      id: topBarTree
+      visible: root.topBarExpanded
       Layout.fillWidth: true
-      Layout.topMargin: 6
+      Layout.preferredHeight: root.topBarExpanded ? implicitHeight : 0
+      implicitHeight: topBarFields.implicitHeight
 
-      Rectangle {
-        Layout.preferredWidth: 44
-        Layout.preferredHeight: 24
-        Layout.alignment: Qt.AlignVCenter
-        color: Colors.transparent
-        border.color: Colors.border
-        border.width: 1
-        radius: Settings.rounding.md
+      RowLayout {
+        anchors.fill: parent
+        spacing: 10
 
-        Toggle {
-          anchors.fill: parent
-          checked: Settings.ui.windowNumbersVisible
-          onToggled: checked => Settings.ui.windowNumbersVisible = checked
+        Rectangle {
+          Layout.fillHeight: true
+          Layout.preferredWidth: 1
+          color: Colors.border
+        }
+
+        ColumnLayout {
+          id: topBarFields
+          Layout.fillWidth: true
+          spacing: 6
+
+          Label {
+            text: "Bar position, clock format, window numbers, and module layout."
+            color: Colors.white
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            elide: Text.ElideRight
+          }
+
+          SettingsRow {
+            title: "Bar location"
+            subtitle: "Where the panel sits on each screen"
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+
+            SegmentedControl {
+              segments: ["top", "bottom", "left", "right"]
+              currentIndex: {
+                if (Settings.ui.barLocation === "bottom") return 1
+                if (Settings.ui.barLocation === "left") return 2
+                if (Settings.ui.barLocation === "right") return 3
+                return 0
+              }
+              Layout.fillWidth: true
+              Layout.preferredHeight: 28
+              onSelected: i => {
+                if (i === 0) Settings.ui.barLocation = "top"
+                else if (i === 1) Settings.ui.barLocation = "bottom"
+                else if (i === 2) Settings.ui.barLocation = "left"
+                else Settings.ui.barLocation = "right"
+              }
+            }
+          }
+
+          SettingsRow {
+            title: "Clock format"
+            subtitle: "Twenty four hours or twelve hours"
+            Layout.fillWidth: true
+
+            SegmentedControl {
+              segments: ["24h", "12h"]
+              currentIndex: Settings.ui.clockFormat === "12" ? 1 : 0
+              Layout.fillWidth: true
+              Layout.preferredHeight: 28
+              onSelected: i => Settings.ui.clockFormat = i === 0 ? "24" : "12"
+            }
+          }
+
+          SettingsRow {
+            title: "Window numbers"
+            subtitle: "Show workspace numbers in the bar"
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+
+            Rectangle {
+              Layout.preferredWidth: 44
+              Layout.preferredHeight: 24
+              Layout.alignment: Qt.AlignVCenter
+              color: Colors.transparent
+              border.color: Colors.border
+              border.width: 1
+              radius: Settings.rounding.md
+
+              Toggle {
+                anchors.fill: parent
+                checked: Settings.ui.windowNumbersVisible
+                onToggled: checked => Settings.ui.windowNumbersVisible = checked
+              }
+            }
+          }
+
+          SettingsRow {
+            title: "Window number position"
+            subtitle: "Choose where workspace numbers sit on the bar"
+            Layout.fillWidth: true
+
+            SegmentedControl {
+              segments: root.positionSegments
+              currentIndex: root.positionIndex(root.currentPosition("window"))
+              Layout.fillWidth: true
+              Layout.preferredHeight: 28
+              onSelected: index => root.setPosition("window", index)
+            }
+          }
+
+          Label {
+            text: "Bar modules"
+            color: Colors.foreground
+            weight: Font.DemiBold
+            Layout.fillWidth: true
+            Layout.topMargin: 10
+          }
+
+          Label {
+            text: "Drag the handle to reorder modules. Click a card to show or hide it."
+            color: Colors.white
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+          }
+
+          SettingsRow {
+            title: "Module position"
+            subtitle: "Window numbers and modules cannot share a position"
+            Layout.fillWidth: true
+
+            SegmentedControl {
+              segments: root.positionSegments
+              currentIndex: root.positionIndex(root.currentPosition("modules"))
+              Layout.fillWidth: true
+              Layout.preferredHeight: 28
+              onSelected: index => root.setPosition("modules", index)
+            }
+          }
+
+          BarModulesList {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 64
+            Layout.topMargin: 4
+          }
         }
       }
-    }
-
-    SettingsRow {
-      title: "Window number position"
-      subtitle: "Choose where workspace numbers sit on the bar"
-      Layout.fillWidth: true
-
-      SegmentedControl {
-        segments: root.positionSegments
-        currentIndex: root.positionIndex(root.currentPosition("window"))
-        Layout.fillWidth: true
-        Layout.preferredHeight: 28
-        onSelected: index => root.setPosition("window", index)
-      }
-    }
-
-    Label {
-      text: "Bar modules"
-      color: Colors.foreground
-      weight: Font.DemiBold
-      Layout.fillWidth: true
-      Layout.topMargin: 10
-    }
-
-    Label {
-      text: "Drag the handle to reorder modules. Click a card to show or hide it."
-      color: Colors.white
-      Layout.fillWidth: true
-      wrapMode: Text.WordWrap
-    }
-
-    SettingsRow {
-      title: "Module position"
-      subtitle: "Window numbers and modules cannot share a position"
-      Layout.fillWidth: true
-
-      SegmentedControl {
-        segments: root.positionSegments
-        currentIndex: root.positionIndex(root.currentPosition("modules"))
-        Layout.fillWidth: true
-        Layout.preferredHeight: 28
-        onSelected: index => root.setPosition("modules", index)
-      }
-    }
-
-    BarModulesList {
-      Layout.fillWidth: true
-      Layout.preferredHeight: 64
-      Layout.topMargin: 4
     }
   }
 }
