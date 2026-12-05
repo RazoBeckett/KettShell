@@ -47,7 +47,7 @@ PopupWindow {
   HyprlandFocusGrab {
     id: grab
     active: root.open
-    windows: [root]
+    windows: [root, root.barWindow]
     onCleared: root.close()
   }
 

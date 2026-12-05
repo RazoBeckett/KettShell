@@ -33,13 +33,12 @@ PanelWindow {
   color: Colors.transparent
   screen: barWindow ? barWindow.screen : null
   implicitHeight: Sizing.barHeight + maxPanelHeight + margin * 2
-  // The popup shares the top strip with the bar but sits one layer below it.
-  // A PopupWindow is a child of the bar and is always stacked above it, so on
-  // Wayland it permanently swallowed clicks on the bar icons (window masks are
-  // unsupported there). A sibling layer surface lets the bar keep its input.
+  // The popup shares the top layer with the bar, but its input is limited to
+  // the card so clicks on the bar remain available to the bar surface.
   WlrLayershell.layer: WlrLayer.Top
   WlrLayershell.exclusionMode: ExclusionMode.Ignore
   WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+  mask: Region { item: card }
   anchors {
     top: true
     left: true
@@ -271,14 +270,6 @@ PanelWindow {
         onLoaded: if (root.open && root.geometryReady && !root.activeIsA) root.applyTarget()
       }
     }
-  }
-
-  // The popup owns all input below the bar, so a press outside the card is what
-  // closes it instead of clicking through to whatever is underneath.
-  MouseArea {
-    anchors.fill: parent
-    z: -1
-    onPressed: root.close()
   }
 
   SequentialAnimation {
