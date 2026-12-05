@@ -236,11 +236,6 @@ PopupCard {
     return info ? (info.active_port || "") : ""
   }
 
-  function portDescription(ports, name) {
-    for (let i = 0; i < ports.length; i++) if (ports[i] && ports[i].name === name) return ports[i].description || name
-    return name || "-"
-  }
-
   function setNodeFraction(node, f) {
     if (!node || !node.audio) return
     let clamped = Math.max(0, Math.min(1, f))
@@ -281,13 +276,6 @@ PopupCard {
       out.push({ name: key, description: pr ? (pr.description || key) : key, available: pr ? pr.available !== false : true })
     }
     return out
-  }
-
-  function cardProfileDescription(card) {
-    if (!card) return "-"
-    let list = cardProfiles(card)
-    for (let i = 0; i < list.length; i++) if (list[i].name === card.active_profile) return list[i].description
-    return card.active_profile || "-"
   }
 
   function setCardProfile(cardName, profile) {
@@ -341,7 +329,9 @@ PopupCard {
 
   Timer {
     interval: 3000
-    running: root.open && root.currentTab !== 0
+    // Polling rebuilds the device delegates, so pause it while a menu is
+    // open to keep the option list steady under the pointer.
+    running: root.open && root.currentTab !== 0 && root.expandedPortNode === "" && root.expandedCard === ""
     repeat: true
     onTriggered: root.refreshPactl()
   }

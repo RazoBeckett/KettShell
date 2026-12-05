@@ -27,6 +27,7 @@ Rectangle {
 
   Layout.fillWidth: true
   Layout.preferredHeight: devCardCol.implicitHeight + 16
+  z: portsOpen ? 10 : 0
   radius: Settings.rounding.md
   color: Colors.card
   border.color: isActive ? Colors.blue : Colors.border
@@ -151,109 +152,28 @@ Rectangle {
       showTicks: false
     }
 
-    ColumnLayout {
+    RowLayout {
       visible: root.dPorts.length > 0
       Layout.fillWidth: true
-      spacing: 4
+      spacing: 8
 
-      RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
-
-        Label {
-          text: "Port:"
-          color: Colors.white
-          size: Typography.sizeXS
-        }
-
-        Rectangle {
-          Layout.fillWidth: true
-          Layout.preferredHeight: 28
-          radius: Settings.rounding.sm
-          color: portMa.containsMouse ? Colors.surface : Colors.background
-          border.color: Colors.border
-          border.width: 1
-
-          RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            spacing: 6
-
-            Label {
-              text: root.panel.portDescription(root.dPorts, root.dActivePort)
-              color: Colors.foreground
-              size: Typography.sizeXS
-              elide: Text.ElideRight
-              Layout.fillWidth: true
-            }
-
-            Text {
-              text: root.portsOpen ? "caret-up" : "caret-down"
-              color: Colors.white
-              font.family: Typography.icons.family
-              font.pixelSize: 12
-            }
-          }
-
-          MouseArea {
-            id: portMa
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.panel.expandedPortNode = root.portsOpen ? "" : root.devNode.name
-          }
-        }
+      Label {
+        text: "Port:"
+        color: Colors.white
+        size: Typography.sizeXS
+        Layout.alignment: Qt.AlignTop
+        Layout.topMargin: 7
       }
 
-      ColumnLayout {
-        visible: root.portsOpen
+      OriginDropdown {
         Layout.fillWidth: true
-        spacing: 2
-
-        Repeater {
-          model: root.dPorts
-          delegate: Rectangle {
-            required property var modelData
-            required property int index
-            readonly property bool isCurrent: modelData.name === root.dActivePort
-            Layout.fillWidth: true
-            Layout.preferredHeight: 28
-            radius: Settings.rounding.sm
-            color: optMa.containsMouse && !isCurrent ? Colors.surface : Colors.transparent
-
-            RowLayout {
-              anchors.fill: parent
-              anchors.leftMargin: 8
-              anchors.rightMargin: 8
-              spacing: 8
-
-              Label {
-                text: modelData.description || modelData.name
-                color: isCurrent ? Colors.blue : Colors.foreground
-                size: Typography.sizeXS
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-              }
-
-              Text {
-                visible: isCurrent
-                text: "check"
-                color: Colors.blue
-                font.family: Typography.icons.family
-                font.pixelSize: 12
-              }
-            }
-
-            MouseArea {
-              id: optMa
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.setPort(modelData.name)
-            }
-          }
-        }
+        items: root.dPorts.map(port => ({ id: port.name, label: port.description || port.name }))
+        currentIndex: root.dPorts.findIndex(port => port.name === root.dActivePort)
+        placeholder: "-"
+        side: "auto"
+        open: root.portsOpen
+        onToggled: next => root.panel.expandedPortNode = next ? root.devNode.name : ""
+        onSelected: (index, item) => root.setPort(item.id)
       }
     }
   }

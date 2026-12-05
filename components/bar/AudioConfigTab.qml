@@ -38,6 +38,7 @@ ColumnLayout {
         readonly property bool cardOpen: root.panel.expandedCard === (modelData ? modelData.name : "")
         Layout.fillWidth: true
         Layout.preferredHeight: cfgCardCol.implicitHeight + 16
+        z: cardOpen ? 10 : 0
         radius: Settings.rounding.md
         color: Colors.card
         border.color: Colors.border
@@ -68,96 +69,19 @@ ColumnLayout {
               text: "Profile:"
               color: Colors.white
               size: Typography.sizeXS
+              Layout.alignment: Qt.AlignTop
+              Layout.topMargin: 7
             }
 
-            Rectangle {
+            OriginDropdown {
               Layout.fillWidth: true
-              Layout.preferredHeight: 28
-              radius: Settings.rounding.sm
-              color: cfgProfMa.containsMouse ? Colors.surface : Colors.background
-              border.color: Colors.border
-              border.width: 1
-
-              RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                spacing: 6
-
-                Label {
-                  text: root.panel.cardProfileDescription(cfgCard)
-                  color: Colors.foreground
-                  size: Typography.sizeXS
-                  elide: Text.ElideRight
-                  Layout.fillWidth: true
-                }
-
-                Text {
-                  text: cardOpen ? "caret-up" : "caret-down"
-                  color: Colors.white
-                  font.family: Typography.icons.family
-                  font.pixelSize: 12
-                }
-              }
-
-              MouseArea {
-                id: cfgProfMa
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.panel.expandedCard = cardOpen ? "" : cfgCard.name
-              }
-            }
-          }
-
-          ColumnLayout {
-            visible: cardOpen
-            Layout.fillWidth: true
-            spacing: 2
-
-            Repeater {
-              model: cProfiles
-              delegate: Rectangle {
-                required property var modelData
-                required property int index
-                readonly property bool isCurrent: modelData.name === cfgCard.active_profile
-                Layout.fillWidth: true
-                Layout.preferredHeight: 28
-                radius: Settings.rounding.sm
-                color: cfgOptMa.containsMouse && !isCurrent ? Colors.surface : Colors.transparent
-                opacity: modelData.available ? 1 : 0.45
-
-                RowLayout {
-                  anchors.fill: parent
-                  anchors.leftMargin: 8
-                  anchors.rightMargin: 8
-                  spacing: 8
-
-                  Label {
-                    text: modelData.description || modelData.name
-                    color: isCurrent ? Colors.blue : Colors.foreground
-                    size: Typography.sizeXS
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                  }
-
-                  Text {
-                    visible: isCurrent
-                    text: "check"
-                    color: Colors.blue
-                    font.family: Typography.icons.family
-                    font.pixelSize: 12
-                  }
-                }
-
-                MouseArea {
-                  id: cfgOptMa
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: root.panel.setCardProfile(cfgCard.name, modelData.name)
-                }
-              }
+              items: cProfiles.map(profile => ({ id: profile.name, label: profile.description || profile.name }))
+              currentIndex: cProfiles.findIndex(profile => profile.name === cfgCard.active_profile)
+              placeholder: "-"
+              side: "auto"
+              open: cardOpen
+              onToggled: next => root.panel.expandedCard = next ? cfgCard.name : ""
+              onSelected: (index, item) => root.panel.setCardProfile(cfgCard.name, item.id)
             }
           }
         }

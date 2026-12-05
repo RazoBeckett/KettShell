@@ -29,6 +29,7 @@ PressableItem 1.0 components/shared/PressableItem.qml
 ObsMeter 1.0 components/shared/ObsMeter.qml
 Tooltip 1.0 components/shared/Tooltip.qml
 SegmentedControl 1.0 components/shared/SegmentedControl.qml
+OriginDropdown 1.0 components/shared/OriginDropdown.qml
 WallpaperPicker 1.0 components/wallpaper/WallpaperPicker.qml
 WallpaperItem 1.0 components/wallpaper/WallpaperItem.qml
 SettingsWindow 1.0 components/settings/SettingsWindow.qml
