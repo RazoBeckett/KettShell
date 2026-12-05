@@ -15,9 +15,12 @@ PopupWindow {
   property int maxPanelWidth: 420
   property int maxPanelHeight: 480
   property int morphDuration: 280
+  // Single source of truth: both the open and close paths read this.
+  readonly property bool genie: Settings.ui.genie
 
   property bool windowShown: false
   property bool geometryReady: false
+  property bool animateGeometry: false
   property bool closing: false
   property bool activeIsA: true
   property string kindA: ""
@@ -62,7 +65,7 @@ PopupWindow {
   }
 
   function iconRect(item) {
-    if (!item || !barWindow || !barWindow.contentItem) return { x: 0, y: 0, width: 30, height: 30 }
+    if (!item || !barWindow || !barWindow.contentItem) return null
     let point = barWindow.contentItem.mapFromItem(item, 0, 0)
     return { x: Math.round(point.x), y: Math.round(point.y), width: Math.round(item.width), height: Math.round(item.height) }
   }
@@ -113,21 +116,27 @@ PopupWindow {
   function beginClose() {
     if (closing) return
     closing = true
-    geometryReady = true
     fadeInAnimation.stop()
     fadeOutAnimation.stop()
     fadeOutLoader = null
     let rect = iconRect(lastItem || targetItem)
-    card.x = rect.x
-    card.y = rect.y
-    card.width = rect.width
-    card.height = rect.height
-    closeAnimation.restart()
+    if (genie && rect) {
+      animateGeometry = true
+      card.x = rect.x
+      card.y = rect.y
+      card.width = rect.width
+      card.height = rect.height
+      morphCloseAnimation.restart()
+    } else {
+      fadeCloseAnimation.restart()
+    }
   }
 
   function finishClose() {
     fadeInAnimation.stop()
     fadeOutAnimation.stop()
+    morphCloseAnimation.stop()
+    fadeCloseAnimation.stop()
     fadeOutLoader = null
     windowShown = false
     card.opacity = 1
@@ -137,6 +146,7 @@ PopupWindow {
     shownKind = ""
     closing = false
     geometryReady = false
+    animateGeometry = false
     lastItem = null
   }
 
@@ -155,24 +165,34 @@ PopupWindow {
       return
     }
     if (closing) {
-      closeAnimation.stop()
+      morphCloseAnimation.stop()
+      fadeCloseAnimation.stop()
       finishClose()
     }
 
+    // finishClose() clears the remembered icon, so re-capture the item we are
+    // opening from before the next close can use it.
+    if (targetItem) lastItem = targetItem
+
     if (!windowShown) {
       geometryReady = false
+      animateGeometry = false
       let rect = iconRect(targetItem)
-      card.x = rect.x
-      card.y = rect.y
-      card.width = rect.width
-      card.height = rect.height
-      card.opacity = 1
+      card.x = rect ? rect.x : 0
+      card.y = rect ? rect.y : 0
+      card.width = rect ? rect.width : 30
+      card.height = rect ? rect.height : 30
+      card.opacity = genie ? 1 : 0
       windowShown = true
       showPanel(targetKind, true)
       Qt.callLater(function() {
         if (!root.open) return
         root.geometryReady = true
+        // Genie slides out from the icon; without it the card is already final.
+        root.animateGeometry = root.genie
         root.applyTarget()
+        root.animateGeometry = true
+        if (!root.genie) card.opacity = 1
         root.primeFocus()
       })
       return
@@ -221,10 +241,10 @@ PopupWindow {
     radius: Settings.rounding.lg
     clip: true
 
-    Behavior on x { enabled: root.geometryReady; NumberAnimation { duration: root.morphDuration; easing.type: Easing.OutCubic } }
-    Behavior on y { enabled: root.geometryReady; NumberAnimation { duration: root.morphDuration; easing.type: Easing.OutCubic } }
-    Behavior on width { enabled: root.geometryReady; NumberAnimation { duration: root.morphDuration; easing.type: Easing.OutCubic } }
-    Behavior on height { enabled: root.geometryReady; NumberAnimation { duration: root.morphDuration; easing.type: Easing.OutCubic } }
+    Behavior on x { enabled: root.animateGeometry; NumberAnimation { duration: root.morphDuration; easing.type: Easing.OutCubic } }
+    Behavior on y { enabled: root.animateGeometry; NumberAnimation { duration: root.morphDuration; easing.type: Easing.OutCubic } }
+    Behavior on width { enabled: root.animateGeometry; NumberAnimation { duration: root.morphDuration; easing.type: Easing.OutCubic } }
+    Behavior on height { enabled: root.animateGeometry; NumberAnimation { duration: root.morphDuration; easing.type: Easing.OutCubic } }
 
     FocusScope {
       id: keyScope
@@ -271,9 +291,20 @@ PopupWindow {
   }
 
   SequentialAnimation {
-    id: closeAnimation
+    id: morphCloseAnimation
     PauseAnimation { duration: 150 }
     NumberAnimation { target: card; property: "opacity"; to: 0; duration: 130; easing.type: Easing.InCubic }
+    onFinished: root.finishClose()
+  }
+
+  // Genie off: no geometry movement on close, just a quick fade in place.
+  NumberAnimation {
+    id: fadeCloseAnimation
+    target: card
+    property: "opacity"
+    to: 0
+    duration: 120
+    easing.type: Easing.OutCubic
     onFinished: root.finishClose()
   }
 
