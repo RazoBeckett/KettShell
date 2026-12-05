@@ -15,6 +15,7 @@ PanelWindow {
   property int margin: 6
   property int maxPanelWidth: 420
   property int maxPanelHeight: 480
+  property int morphDuration: 280
 
   property bool windowShown: false
   property bool geometryReady: false
@@ -57,6 +58,17 @@ PanelWindow {
   function setKind(loader, kind) {
     if (loader === slotA) kindA = kind
     else if (loader === slotB) kindB = kind
+  }
+
+  function iconRect(item) {
+    if (!item || !barWindow || !barWindow.contentItem) return null
+    let point = barWindow.contentItem.mapFromItem(item, 0, 0)
+    return {
+      x: Math.round(point.x),
+      y: Math.round(point.y),
+      width: Math.round(item.width),
+      height: Math.round(item.height)
+    }
   }
 
   function applyTarget() {
@@ -147,6 +159,11 @@ PanelWindow {
 
     if (!windowShown) {
       geometryReady = false
+      let rect = iconRect(targetItem)
+      card.x = rect ? rect.x : 0
+      card.y = rect ? rect.y : 0
+      card.width = rect ? rect.width : 30
+      card.height = rect ? rect.height : 30
       card.opacity = 0
       windowShown = true
       showPanel(targetKind, true)
@@ -199,6 +216,38 @@ PanelWindow {
     border.width: 1
     radius: Settings.rounding.lg
     clip: true
+
+    Behavior on x {
+      enabled: root.geometryReady
+      NumberAnimation {
+        duration: root.morphDuration
+        easing.type: Easing.OutCubic
+      }
+    }
+
+    Behavior on y {
+      enabled: root.geometryReady
+      NumberAnimation {
+        duration: root.morphDuration
+        easing.type: Easing.OutCubic
+      }
+    }
+
+    Behavior on width {
+      enabled: root.geometryReady
+      NumberAnimation {
+        duration: root.morphDuration
+        easing.type: Easing.OutCubic
+      }
+    }
+
+    Behavior on height {
+      enabled: root.geometryReady
+      NumberAnimation {
+        duration: root.morphDuration
+        easing.type: Easing.OutCubic
+      }
+    }
 
     FocusScope {
       id: keyScope
