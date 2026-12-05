@@ -69,7 +69,6 @@ Scope {
       PanelWindow {
         id: barWindow
         screen: screenScope.modelData
-        WlrLayershell.layer: WlrLayer.Overlay
 
         anchors {
           top: true
