@@ -45,7 +45,6 @@ Singleton {
       }
 
       property JsonObject ui: JsonObject {
-        property bool genie: true
         property int rounding: 5
         property string fontFamily: "SF Pro Text"
         property string monoFamily: "JetBrains Mono"

@@ -29,7 +29,6 @@ From `services/Settings.qml`:
 - `Settings.wallpaper.current` (string, read-only in practice, write it
   through `Wallpapers.setWallpaper()`)
 - `Settings.wallpaper.wipeDeg` (int, 0-360)
-- `Settings.ui.genie` (bool)
 - `Settings.ui.rounding` (int, 0-24, default 5)
 - `Settings.rounding.lg/md/sm/xs` (derived from `ui.rounding` by φ, not persisted)
 - `Settings.ui.fontFamily` (string, default "SF Pro Text")
@@ -84,9 +83,9 @@ SettingsRow {
 Three control patterns already in use:
 
 - Static text, right aligned: `WallpaperTab.qml` library row.
-- Toggle switch: `UiTab.qml` genie row. Shared `Toggle` from
+- Toggle switch: `AITab.qml` smart formatting row. Shared `Toggle` from
   `components/shared/` with `checked` bound to the bool, `onToggled`
-  writes back: `onToggled: c => Settings.ui.genie = c`. It also takes
+  writes back: `onToggled: c => Settings.ai.smartFormat = c`. It also takes
   `onColor`, `offColor`, and `thumbColor`, all defaulting to the current
   look, so new uses rarely need to touch the file.
 - Slider: `WallpaperTab.qml` wipe row. Shared `Slider` with
