@@ -1,5 +1,6 @@
 import "components"
 import Quickshell
+import Quickshell.Wayland
 import QtQuick
 import QtQuick.Layouts
 
@@ -68,6 +69,7 @@ Scope {
       PanelWindow {
         id: barWindow
         screen: screenScope.modelData
+        WlrLayershell.layer: WlrLayer.Overlay
 
         anchors {
           top: true

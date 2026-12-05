@@ -2,9 +2,10 @@ pragma ComponentBehavior: Bound
 import "../.."
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import QtQuick
 
-PopupWindow {
+PanelWindow {
   id: root
 
   required property var barWindow
@@ -34,20 +35,19 @@ PopupWindow {
 
   visible: windowShown
   color: Colors.transparent
-  implicitWidth: barWindow ? barWindow.width : 0
+  screen: barWindow ? barWindow.screen : null
   implicitHeight: Sizing.barHeight + maxPanelHeight + margin * 2
-  grabFocus: false
-  mask: Region { item: card }
-
-  anchor {
-    window: root.barWindow
-    adjustment: PopupAdjustment.Slide
-    edges: Edges.Top | Edges.Left
-    gravity: Edges.Bottom | Edges.Right
-    rect.x: 0
-    rect.y: 0
-    rect.width: 1
-    rect.height: 1
+  // The popup shares the top strip with the bar but sits one layer below it.
+  // A PopupWindow is a child of the bar and is always stacked above it, so on
+  // Wayland it permanently swallowed clicks on the bar icons (window masks are
+  // unsupported there). A sibling layer surface lets the bar keep its input.
+  WlrLayershell.layer: WlrLayer.Top
+  WlrLayershell.exclusionMode: ExclusionMode.Ignore
+  WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+  anchors {
+    top: true
+    left: true
+    right: true
   }
 
   function componentForKind(kind) {
@@ -268,6 +268,14 @@ PopupWindow {
         onLoaded: if (root.open && root.geometryReady && !root.activeIsA) root.applyTarget()
       }
     }
+  }
+
+  // The popup owns all input below the bar, so a press outside the card is what
+  // closes it instead of clicking through to whatever is underneath.
+  MouseArea {
+    anchors.fill: parent
+    z: -1
+    onPressed: root.close()
   }
 
   SequentialAnimation {
