@@ -27,6 +27,11 @@ PopupWindow {
   property bool focusPrimed: false
   property real morphProgress: root.open ? 1 : 0
 
+  NumberAnimation on morphProgress {
+    duration: Settings.ui.genie ? 280 : 170
+    easing.type: Easing.InOutCubic
+  }
+
   function close() {
     if (root.shell && typeof root.shell.releasePopout === "function") root.shell.releasePopout(root.popoutKind, root.anchorItem)
     else root.open = false
@@ -99,13 +104,6 @@ PopupWindow {
       origin.y: 0
       xScale: 0.92 + root.morphProgress * 0.08
       yScale: 0.88 + root.morphProgress * 0.12
-    }
-
-    Behavior on morphProgress {
-      NumberAnimation {
-        duration: Settings.ui.genie ? 280 : 170
-        easing.type: Easing.InOutCubic
-      }
     }
 
     Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
