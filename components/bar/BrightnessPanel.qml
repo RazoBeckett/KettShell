@@ -4,7 +4,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 
-PopupCard {
+MorphingMenu {
   id: root
   popoutKind: "brightness"
   contentWidth: 360

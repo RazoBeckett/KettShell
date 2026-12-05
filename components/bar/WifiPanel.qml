@@ -3,7 +3,7 @@ import Quickshell.Networking
 import QtQuick
 import QtQuick.Layouts
 
-PopupCard {
+MorphingMenu {
   id: root
   popoutKind: "wifi"
   contentWidth: 360

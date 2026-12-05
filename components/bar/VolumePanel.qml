@@ -5,7 +5,7 @@ import Quickshell.Services.Pipewire
 import QtQuick
 import QtQuick.Layouts
 
-PopupCard {
+MorphingMenu {
   id: root
   popoutKind: "volume"
   contentWidth: 360
