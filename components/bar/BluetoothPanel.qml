@@ -3,11 +3,17 @@ import Quickshell.Bluetooth
 import QtQuick
 import QtQuick.Layouts
 
-PopupCard {
+Item {
   id: root
-  popoutKind: "bluetooth"
-  contentWidth: 360
-  contentHeight: 460
+
+  property bool open: false
+  property var shell: null
+  readonly property int contentWidth: 360
+  readonly property int contentHeight: 460
+  readonly property bool showing: open
+
+  implicitWidth: contentWidth
+  implicitHeight: contentHeight
 
   property var adapter: Bluetooth.defaultAdapter
   readonly property bool bluetoothOn: adapter ? adapter.enabled : false
@@ -83,12 +89,8 @@ PopupCard {
 
   Rectangle {
     id: bg
-    width: 360
-    height: 460
-    color: Colors.background
-    border.color: Colors.border
-    border.width: 1
-    radius: Settings.rounding.lg
+    anchors.fill: parent
+    color: Colors.transparent
     clip: true
 
     ColumnLayout {
