@@ -24,10 +24,19 @@ PopupWindow {
   implicitHeight: contentHeight
 
   property bool open: false
+  property bool focusPrimed: false
 
   function close() {
     if (root.shell && typeof root.shell.releasePopout === "function") root.shell.releasePopout(root.popoutKind, root.anchorItem)
     else root.open = false
+  }
+
+  function primeFocus() {
+    if (!open || !backingWindowVisible || focusPrimed) return
+    focusPrimed = true
+    grab.active = false
+    grab.active = true
+    contentHolder.forceActiveFocus()
   }
 
   Shortcut {
@@ -43,24 +52,13 @@ PopupWindow {
   }
 
   onOpenChanged: {
+    focusPrimed = false
     if (open) {
-      // ensure Hyprland gives keyboard focus to the popup even when
-      // the cursor is already inside the popup at open time
-      Qt.callLater(() => {
-        grab.active = false
-        grab.active = true
-        contentHolder.forceActiveFocus()
-      })
+      Qt.callLater(root.primeFocus)
     }
   }
 
-  // when the popup window actually maps, re-prime the grab and Qt focus
-  // (mirrors KeyboardPanel's backingWindowVisible prime)
-  onBackingWindowVisibleChanged: if (open && backingWindowVisible) Qt.callLater(() => {
-    grab.active = false
-    grab.active = true
-    contentHolder.forceActiveFocus()
-  })
+  onBackingWindowVisibleChanged: if (open && backingWindowVisible) Qt.callLater(root.primeFocus)
 
   anchor {
     id: popupAnchor
