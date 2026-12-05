@@ -6,28 +6,6 @@ ColumnLayout {
   spacing: 4
 
   SettingsRow {
-    title: "Genie animation"
-    subtitle: "Distort popups as they open and close"
-    Layout.fillWidth: true
-
-    Rectangle {
-      Layout.preferredWidth: 44
-      Layout.preferredHeight: 24
-      Layout.alignment: Qt.AlignVCenter
-      color: Colors.transparent
-      border.color: Colors.border
-      border.width: 1
-      radius: Settings.rounding.md
-
-      Toggle {
-        anchors.fill: parent
-        checked: Settings.ui.genie
-        onToggled: c => Settings.ui.genie = c
-      }
-    }
-  }
-
-  SettingsRow {
     title: "Rounding"
     subtitle: "Outer radius, like Hyprland decoration:rounding. Inner pieces divide by 1.618."
     Layout.fillWidth: true

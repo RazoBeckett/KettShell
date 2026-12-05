@@ -3,11 +3,17 @@ import Quickshell.Services.UPower
 import QtQuick
 import QtQuick.Layouts
 
-PopupCard {
+Item {
   id: root
-  popoutKind: "battery"
-  contentWidth: 384
-  contentHeight: 218
+
+  property bool open: false
+  property var shell: null
+  readonly property int contentWidth: 384
+  readonly property int contentHeight: 218
+  readonly property bool showing: open
+
+  implicitWidth: contentWidth
+  implicitHeight: contentHeight
 
   readonly property var battery: UPower.displayDevice
   readonly property bool ready: battery != null && battery.isPresent
@@ -122,12 +128,8 @@ PopupCard {
 
   Rectangle {
     id: bg
-    width: 384
-    height: 218
-    color: Colors.background
-    border.color: Colors.border
-    border.width: 1
-    radius: Settings.rounding.lg
+    anchors.fill: parent
+    color: Colors.transparent
     clip: true
 
     ColumnLayout {

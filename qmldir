@@ -22,6 +22,7 @@ singleton Sizing 1.0 theme/Sizing.qml
 singleton Settings 1.0 services/Settings.qml
 singleton Wallpapers 1.0 services/Wallpapers.qml
 PopupCard 1.0 components/shared/PopupCard.qml
+MorphingPopup 1.0 components/shared/MorphingPopup.qml
 Toggle 1.0 components/shared/Toggle.qml
 Slider 1.0 components/shared/Slider.qml
 Label 1.0 components/shared/Label.qml
