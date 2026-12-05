@@ -11,6 +11,7 @@ WrapperMouseArea {
   cursorShape: Qt.PointingHandCursor
 
   property var shell: null
+  property bool showPercentage: true
 
   property var battery: UPower.displayDevice
   readonly property bool charging: battery ? battery.state === UPowerDeviceState.Charging : false
@@ -44,7 +45,7 @@ WrapperMouseArea {
 
   child: PressableItem {
     id: blinkTarget
-    implicitWidth: row.implicitWidth + 26
+    implicitWidth: root.showPercentage ? row.implicitWidth + 26 : Sizing.barHeight
     implicitHeight: Sizing.barHeight
     pressed: root.pressed
     dimOnPress: !root.critical
@@ -71,6 +72,7 @@ WrapperMouseArea {
       }
 
       Label {
+        visible: root.showPercentage
         text: root.ready ? String(root.level).padStart(3, " ") + "%" : "-"
         color: root.charging ? Colors.waybarCharging : root.critical ? Colors.foreground : Colors.foreground
         weight: Font.Bold

@@ -17,8 +17,9 @@ reads/writes the `Settings` singleton, which persists to `kettshell.json`.
 - `SettingsRow.qml` — one row: title plus subtitle on the left, a
   caller-supplied control in a 240px box on the right.
 - `UiTab.qml`, `WallpaperTab.qml`, `FontsTab.qml`, `AITab.qml`, `AboutTab.qml` — the five pages.
+- `BarModulesList.qml` — the horizontal reorderable module visibility list inside the UI page.
 
-All seven types are registered in the root `qmldir`, and `shell.qml`
+All settings types are registered in the root `qmldir`, and `shell.qml`
 instantiates `SettingsWindow {}` next to `Background`.
 
 ## Settings keys you can bind to
@@ -35,6 +36,15 @@ From `services/Settings.qml`:
 - `Settings.ui.fontFamily` (string, default "SF Pro Text")
 - `Settings.ui.fontScale` (real, default 13, feeds `Typography.rootSize`)
 - `Settings.ui.monoFamily` (string, default "JetBrains Mono")
+- `Settings.ui.barLocation` (string: `top`, `bottom`, `left`, or `right`)
+- `Settings.ui.clockFormat` (string: `24` or `12`)
+- `Settings.ui.windowNumbersVisible` (bool)
+- `Settings.ui.windowNumbersPosition` (string: horizontal `left`/`center`/`right`,
+  vertical `top`/`center`/`bottom`)
+- `Settings.ui.modulesPosition` (string: horizontal `left`/`center`/`right`,
+  vertical `top`/`center`/`bottom`)
+- `Settings.ui.moduleOrder` (comma-separated module IDs)
+- `Settings.ui.moduleVisibility` (comma-separated visible module IDs)
 - `Settings.ai.deepgramKey` (string, default "")
 - `Settings.ai.model` (string, default "nova-3")
 - `Settings.ai.language` (string, default "en")

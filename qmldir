@@ -43,3 +43,4 @@ singleton Dictation 1.0 services/Dictation.qml
 BarVisualizer 1.0 components/dictation/BarVisualizer.qml
 DictationOsd 1.0 components/dictation/DictationOsd.qml
 AITab 1.0 components/settings/AITab.qml
+BarModulesList 1.0 components/settings/BarModulesList.qml

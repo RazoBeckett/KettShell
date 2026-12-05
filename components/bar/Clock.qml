@@ -5,18 +5,39 @@ import QtQuick.Layouts
 
 Item {
   id: root
-  implicitWidth: row.implicitWidth + 26
-  implicitHeight: Sizing.barHeight
+  implicitWidth: root.vertical ? Sizing.barHeight : row.implicitWidth + 26
+  implicitHeight: root.vertical ? verticalStack.implicitHeight : Sizing.barHeight
 
-  property string displayText: Qt.formatDateTime(clock.date, "hh:mm")
+  readonly property bool twelveHour: String(Settings.ui.clockFormat) === "12" || Number(Settings.ui.clockFormat) === 12
+  readonly property int hour24: clock.date.getHours()
+  readonly property string hourText: {
+    let hour = root.hour24
+    if (root.twelveHour) {
+      hour = hour % 12
+      if (hour === 0) hour = 12
+    }
+    return String(hour).padStart(2, "0")
+  }
+  readonly property string minuteText: Qt.formatDateTime(clock.date, "mm")
+  property string displayText: {
+    return root.hourText + ":" + root.minuteText
+  }
   property var barWindow: null
+  property bool vertical: false
 
-  readonly property string tipText: Qt.formatDateTime(clock.date, "hh:mm:ss") + "\n" + Qt.formatDateTime(clock.date, "MMM d, yyyy")
+  readonly property string tipText: {
+    let seconds = Qt.formatDateTime(clock.date, "ss")
+    let time = root.twelveHour
+      ? root.hourText + ":" + root.minuteText + ":" + seconds + " " + Qt.formatDateTime(clock.date, "ap")
+      : root.displayText + ":" + seconds
+    return time + "\n" + Qt.formatDateTime(clock.date, "MMM d, yyyy")
+  }
 
   HoverHandler { id: hover }
 
   RowLayout {
     id: row
+    visible: !root.vertical
     anchors.centerIn: parent
     spacing: 6
 
@@ -79,6 +100,37 @@ Item {
       }
 
       Component.onCompleted: outgoing.text = root.displayText
+    }
+  }
+
+  ColumnLayout {
+    id: verticalStack
+    visible: root.vertical
+    anchors.centerIn: parent
+    width: parent.width
+    spacing: 2
+
+    Label {
+      text: root.hourText
+      size: Typography.sizeSM
+      weight: Font.Bold
+      horizontalAlignment: Text.AlignHCenter
+      Layout.fillWidth: true
+    }
+
+    Rectangle {
+      color: Colors.foreground
+      Layout.preferredWidth: 18
+      Layout.preferredHeight: 2
+      Layout.alignment: Qt.AlignHCenter
+    }
+
+    Label {
+      text: root.minuteText
+      size: Typography.sizeSM
+      weight: Font.Bold
+      horizontalAlignment: Text.AlignHCenter
+      Layout.fillWidth: true
     }
   }
 
