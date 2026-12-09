@@ -70,6 +70,7 @@ Scope {
   WallpaperPicker { id: wallpaperPicker }
   SettingsWindow {}
   DictationOsd {}
+  VolumeBrightnessOsd {}
 
   Component.onCompleted: closePopouts()
 

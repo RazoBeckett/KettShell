@@ -7,6 +7,7 @@ Clock 1.0 components/bar/Clock.qml
 Network 1.0 components/bar/Network.qml
 Volume 1.0 components/bar/Volume.qml
 VolumePanel 1.0 components/bar/VolumePanel.qml
+VolumeBrightnessOsd 1.0 components/VolumeBrightnessOsd.qml
 WifiPanel 1.0 components/bar/WifiPanel.qml
 Workspaces 1.0 components/bar/Workspaces.qml
 singleton NetworkMenuState 1.0 states/NetworkMenuState.qml
