@@ -120,7 +120,7 @@ Scope {
       Rectangle {
         id: dim
         anchors.fill: parent
-        color: "#000000"
+        color: Colors.black
         opacity: win.animProgress * 0.32
         visible: opacity > 0.01
         // no Behavior — dim is pure derivative of animProgress (single progress)
