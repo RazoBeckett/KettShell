@@ -92,6 +92,7 @@ ColumnLayout {
             property: "text"
             value: Settings.wallpaper.directory
             when: !root.editingDir
+            restoreMode: Binding.RestoreNone
           }
         }
 
