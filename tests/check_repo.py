@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -183,11 +185,27 @@ def check_settings(errors: list[str]) -> None:
             )
 
 
+def check_qmllint(errors: list[str]) -> None:
+    qmllint = shutil.which("qmllint") or "/usr/lib/qt6/bin/qmllint"
+    if not pathlib.Path(qmllint).exists():
+        return
+    qml_files = [str(f) for f in iter_qml_files()]
+    res = subprocess.run(
+        [qmllint, "-I", str(ROOT), *qml_files],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        out = (res.stderr or res.stdout).strip().splitlines()[:20]
+        errors.append("qmllint failed:\n" + "\n".join(out))
+
+
 def main() -> int:
     errors: list[str] = []
     check_qmldir(errors)
     check_qml_files(errors)
     check_settings(errors)
+    check_qmllint(errors)
 
     if errors:
         for err in errors:
