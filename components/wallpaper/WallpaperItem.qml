@@ -97,7 +97,7 @@ Item {
       source:
         root.modelData &&
         root.modelData.length > 1
-          ? "file://" + root.modelData
+          ? Wallpapers.toFileUrl(root.modelData)
           : ""
 
       fillMode: Image.PreserveAspectCrop
