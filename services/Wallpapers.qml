@@ -1,6 +1,7 @@
 pragma Singleton
 
 import ".."
+import "PathUtil.js" as PathUtil
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -8,46 +9,63 @@ import Quickshell.Io
 Singleton {
   id: root
 
-  readonly property string expandedWallDir: {
-    let p = Settings.wallpaper.directory
+  readonly property string home: PathUtil.homeDir(Quickshell.env("HOME"), Quickshell.env("USER"))
 
-    if (!p || p.trim().length === 0)
-      return ""
+  readonly property string expandedWallDir: PathUtil.normalize(Settings.wallpaper.directory, home)
 
-    let home = Quickshell.env("HOME") || ""
+  // Values: "empty" | "nohome" | "missing" | "notADir" | "noPerm" | "ok"
+  // Start optimistic ("ok"/"empty"/"nohome") to avoid flashing red before the sh check completes.
+  property string directoryState: expandedWallDir === ""
+    ? (Settings.wallpaper.directory.trim().length > 0 ? "nohome" : "empty")
+    : "ok"
+  readonly property bool directoryExists: directoryState === "ok"
+  property bool rescanPending: false
 
-    p = p.replace(/^~/, home)
-    p = p.replace(/\$HOME/g, home)
-    p = p.replace(/\$\{HOME\}/g, home)
-
-    if (!p.endsWith("/"))
-      p += "/"
-
-    return p
+  Timer {
+    id: debounce
+    interval: 250
+    onTriggered: root.rescan()
   }
 
-  // Specific state for the wallpaper directory. Used to drive error messages
-  // instead of a silent hardcoded fallback. Values: "empty" | "missing" | "notADir" | "noPerm" | "ok"
-  // Start optimistic ("ok"/"empty") to avoid flashing red before the sh check completes.
-  property string directoryState: expandedWallDir === "" ? "empty" : "ok"
-  readonly property bool directoryExists: directoryState === "ok"
+  function rescan(): void {
+    if (dirCheckProc.running || listProc.running) {
+      rescanPending = true
+      return
+    }
+    rescanPending = false
+    dirCheckProc.running = true
+  }
+
+  function finishScan(): void {
+    if (rescanPending) rescan()
+  }
 
   // POSIX sh validation — no bashisms. Reports why the path is broken.
-  // expandedWallDir always ends with "/", so strip it before testing
-  // otherwise a file like "/a/b.jpg/" tests as "missing" not "notADir".
   Process {
     id: dirCheckProc
     command: [
       "sh", "-c",
-      'p="$1"; p=${p%/}; if [ -z "$p" ]; then echo empty; elif [ ! -e "$p" ]; then echo missing; elif [ ! -d "$p" ]; then echo notADir; elif [ ! -r "$p" ] || [ ! -x "$p" ]; then echo noPerm; else echo ok; fi',
+      'if [ -z "$1" ]; then echo empty; elif [ ! -e "$1" ]; then echo missing; elif [ ! -d "$1" ]; then echo notADir; elif [ ! -r "$1" ] || [ ! -x "$1" ]; then echo noPerm; else echo ok; fi',
       "sh",
       root.expandedWallDir
     ]
     stdout: StdioCollector {
       onStreamFinished: {
         let s = (text || "").trim()
-        if (s === "empty" || s === "missing" || s === "notADir" || s === "noPerm" || s === "ok") root.directoryState = s
-        else root.directoryState = "missing"
+        if (s === "empty" && Settings.wallpaper.directory.trim().length > 0) {
+          s = "nohome"
+        }
+        if (s === "empty" || s === "nohome" || s === "missing" || s === "notADir" || s === "noPerm" || s === "ok") {
+          root.directoryState = s
+        } else {
+          root.directoryState = "missing"
+        }
+        if (s === "ok") {
+          listProc.running = true
+        } else {
+          root.all = []
+          root.finishScan()
+        }
       }
     }
   }
@@ -63,6 +81,10 @@ Singleton {
     return i >= 0
       ? path.slice(i + 1)
       : path
+  }
+
+  function toFileUrl(absPath: string): string {
+    return PathUtil.toFileUrl(absPath)
   }
 
   // Fuzzy score expects already lowercased pattern/text. Higher is better, 0 = no match.
@@ -122,7 +144,7 @@ Singleton {
   }
 
   function refresh(): void {
-    listProc.running = true
+    rescan()
   }
 
   /*
@@ -150,22 +172,18 @@ Singleton {
     command: [
       "sh",
       "-c",
-      "dir=\"$1\"; " +
-        "[ -d \"$dir\" ] || exit 0; " +
-        "find \"$dir\" -type f " +
-        "\\( " +
-        "-iname \"*.jpg\" -o " +
-        "-iname \"*.jpeg\" -o " +
-        "-iname \"*.png\" -o " +
-        "-iname \"*.webp\" -o " +
-        "-iname \"*.bmp\" -o " +
-        "-iname \"*.gif\" " +
-        "\\) 2>/dev/null | sort",
+      'find -L "$1" -type f ! -name "$(printf "*\\n*")" ' +
+        '\\( ' +
+        '-iname "*.jpg" -o ' +
+        '-iname "*.jpeg" -o ' +
+        '-iname "*.png" -o ' +
+        '-iname "*.webp" -o ' +
+        '-iname "*.bmp" -o ' +
+        '-iname "*.gif" ' +
+        '\\) 2>/dev/null | sort',
       "list-wallpapers",
       root.expandedWallDir
     ]
-
-    running: true
 
     stdout: StdioCollector {
       onStreamFinished: {
@@ -173,38 +191,24 @@ Singleton {
 
         if (t === "") {
           root.all = []
-          return
+        } else {
+          root.all = t
+            .split("\n")
+            .filter(
+              s => s.trim().length > 0
+            )
         }
-
-        let lines = t
-          .split("\n")
-          .filter(
-            s => s.trim().length > 0
-          )
-
-        root.all = lines
+        root.finishScan()
       }
     }
   }
 
-  Component.onCompleted: {
-    if (root.expandedWallDir === "") root.directoryState = "empty"
-    else dirCheckProc.running = true
-  }
+  Component.onCompleted: root.rescan()
 
   /*
    * Re-check and re-list when the wallpaper directory changes.
    */
-  onExpandedWallDirChanged: {
-    if (root.expandedWallDir === "") {
-      root.directoryState = "empty"
-    } else {
-      dirCheckProc.running = true
-    }
-    Qt.callLater(() => {
-      listProc.running = true
-    })
-  }
+  onExpandedWallDirChanged: debounce.restart()
 
   /*
    * IPC

@@ -309,6 +309,7 @@ Scope {
               text: {
                 switch (Wallpapers.directoryState) {
                   case "empty": return "Wallpaper directory not set — please set a path in Settings"
+                  case "nohome": return "Can't find home folder — use a full path\n" + Settings.wallpaper.directory
                   case "missing": return "Wallpaper directory not found — please check Settings\n" + Settings.wallpaper.directory
                   case "notADir": return "Path is not a directory — please pick a folder\n" + Settings.wallpaper.directory
                   case "noPerm": return "No permission to read that folder\n" + Settings.wallpaper.directory

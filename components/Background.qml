@@ -37,7 +37,7 @@ Scope {
       property string oldSource: ""
 
       Component.onCompleted: {
-        if (Wallpapers.current) stableSource = "file://" + Wallpapers.current
+        if (Wallpapers.current) stableSource = Wallpapers.toFileUrl(Wallpapers.current)
       }
 
       onHasPendingChanged: {
@@ -59,7 +59,7 @@ Scope {
             revealAnim.stop()
             return
           }
-          let url = "file://" + cur
+          let url = Wallpapers.toFileUrl(cur)
           if (url === win.stableSource || url === win.pendingSource) return
           if (win.stableSource === "") {
             win.stableSource = url

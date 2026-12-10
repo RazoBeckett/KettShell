@@ -13,19 +13,15 @@ ColumnLayout {
   Behavior on editProgress { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
   function commitDir(): void {
-    let t = dirField.text.trim()
-    if (t !== "") Settings.wallpaper.directory = t
-    else dirField.text = Settings.wallpaper.directory
+    Settings.wallpaper.directory = dirField.text.trim()
     editingDir = false
   }
 
   function cancelDir(): void {
-    dirField.text = Settings.wallpaper.directory
     editingDir = false
   }
 
   function startEdit(): void {
-    dirField.text = Settings.wallpaper.directory
     dirField.cursorPosition = dirField.text.length
     editingDir = true
     dirField.forceActiveFocus()
@@ -78,7 +74,6 @@ ColumnLayout {
           clip: true
           enabled: root.editingDir
           selectByMouse: true
-          text: Settings.wallpaper.directory
           verticalAlignment: TextInput.AlignVCenter
           color: Colors.foreground
           selectionColor: Colors.blue
@@ -90,6 +85,14 @@ ColumnLayout {
           Keys.onEscapePressed: event => {
             root.cancelDir()
             event.accepted = true
+          }
+
+          Binding {
+            target: dirField
+            property: "text"
+            value: Settings.wallpaper.directory
+            when: !root.editingDir
+            restoreMode: Binding.RestoreNone
           }
         }
 
@@ -173,17 +176,20 @@ ColumnLayout {
       }
     }
 
-    // Inline validation — specific message per directoryState (POSIX sh)
+    // Inline validation and resolved path hint (POSIX sh)
     Label {
-      visible: Wallpapers.directoryState !== "ok" && !root.editingDir
+      visible: !root.editingDir && (Wallpapers.directoryState !== "ok" || Wallpapers.expandedWallDir !== Settings.wallpaper.directory)
       Layout.fillWidth: true
       wrapMode: Text.WordWrap
-      color: Colors.red
+      color: Wallpapers.directoryState === "ok" ? Colors.white : Colors.red
+      opacity: Wallpapers.directoryState === "ok" ? 0.65 : 1.0
       size: Typography.sizeXS
       text: {
         switch (Wallpapers.directoryState) {
+          case "ok": return "Using: " + Wallpapers.expandedWallDir
           case "empty": return "Directory not set — please set a valid path"
-          case "missing": return "Directory not found — please check path"
+          case "nohome": return "Can't find your home folder — use a full path"
+          case "missing": return "Directory not found: " + Wallpapers.expandedWallDir
           case "notADir": return "Path is not a directory"
           case "noPerm": return "No permission to read that folder"
           default: return ""
@@ -255,7 +261,7 @@ ColumnLayout {
       Image {
         id: oldImg
         anchors.fill: parent
-        source: Wallpapers.current ? "file://" + Wallpapers.current : ""
+        source: Wallpapers.current ? Wallpapers.toFileUrl(Wallpapers.current) : ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true
@@ -305,10 +311,10 @@ ColumnLayout {
           source: {
             if (Wallpapers.all.length > 1) {
               for (let i = 0; i < Wallpapers.all.length; i++) {
-                if (Wallpapers.all[i] !== Wallpapers.current) return "file://" + Wallpapers.all[i]
+                if (Wallpapers.all[i] !== Wallpapers.current) return Wallpapers.toFileUrl(Wallpapers.all[i])
               }
             }
-            return Wallpapers.current ? "file://" + Wallpapers.current : ""
+            return Wallpapers.current ? Wallpapers.toFileUrl(Wallpapers.current) : ""
           }
           fillMode: Image.PreserveAspectCrop
           asynchronous: true
