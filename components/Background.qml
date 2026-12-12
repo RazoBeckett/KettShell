@@ -90,8 +90,10 @@ Scope {
         easing.bezierCurve: [0.54, 0.0, 0.34, 0.99]
         onFinished: {
           if (win.hasPending) {
-            win.stableSource = win.pendingSource
+            let doneUrl = win.pendingSource
+            win.stableSource = doneUrl
             Qt.callLater(() => {
+              if (win.pendingSource !== doneUrl) return
               win.pendingSource = ""
               win.oldSource = ""
               win.revealProgress = 1
@@ -123,7 +125,7 @@ Scope {
         layer.smooth: true
         layer.effect: MultiEffect {
           maskEnabled: true
-          maskSource: wipeMask
+          maskSource: maskTex
           maskThresholdMin: 0.5
           maskSpreadAtMin: 0.02
         }
@@ -167,11 +169,17 @@ Scope {
        * That is one huge rectangle whose left edge sits on the boundary,
        * rotated by -deg so its local +x axis is the reveal direction.
        */
+      // Explicit ShaderEffectSource keeps the hidden mask FBO live across layer toggles.
+      ShaderEffectSource {
+        id: maskTex
+        sourceItem: wipeMask
+        live: true
+        hideSource: true
+      }
+
       Item {
         id: wipeMask
         anchors.fill: parent
-        visible: false
-        layer.enabled: true
 
         readonly property real rad: win.deg * Math.PI / 180
         readonly property real sn: Math.sin(rad)
