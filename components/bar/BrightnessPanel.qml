@@ -10,8 +10,9 @@ Item {
   property bool open: false
   property var shell: null
   readonly property int contentWidth: 360
-  readonly property int contentHeight: 108
+  readonly property int contentHeight: 64
   readonly property bool showing: open
+  focus: open
 
   implicitWidth: contentWidth
   implicitHeight: contentHeight
@@ -27,25 +28,39 @@ Item {
     if (level <= 33) return "sun-dim"
     return "sun"
   }
-  readonly property real fraction: ready ? level / 100 : 0
-  readonly property var presets: [1, 25, 50, 75, 100]
-  readonly property int activePresetIndex: {
-    if (!ready) return -1
-    for (let i = 0; i < presets.length; i++) if (presets[i] === level) return i
-    return -1
-  }
+  property var snapPoints: [1, 25, 50, 75, 100]
+  property int snapRange: 3
+  property int value: 1
+  readonly property real fraction: (value - 1) / 99
+  readonly property int snappedPoint: ready && snapPoints.indexOf(value) >= 0 ? value : -1
 
-  function setBrightnessFraction(f) {
-    if (!root.ready) return
-    let pct = Math.round(Math.max(0, Math.min(1, f)) * 100)
-    pct = Math.max(1, Math.min(100, pct))
-    Quickshell.execDetached(["brightnessctl", "set", pct + "%"])
+  onLevelChanged: if (!trackMouse.pressed) value = Math.max(1, Math.min(100, level))
+  onOpenChanged: {
+    sliderRoot.keyboardFocus = false
+    if (open) {
+      value = Math.max(1, Math.min(100, level))
+      sliderRoot.forceActiveFocus(Qt.OtherFocusReason)
+    } else sliderRoot.focus = false
   }
 
   function setBrightnessPct(pct) {
     if (!root.ready) return
-    let clamped = Math.max(1, Math.min(100, Math.round(pct)))
-    Quickshell.execDetached(["brightnessctl", "set", clamped + "%"])
+    const next = Math.max(1, Math.min(100, Math.round(pct)))
+    if (next === value) return
+    const previousSnap = snappedPoint
+    value = next
+    if (snappedPoint !== -1 && snappedPoint !== previousSnap) ripple.restart()
+    Quickshell.execDetached(["brightnessctl", "set", next + "%"])
+  }
+
+  function stepSnap(direction) {
+    const points = direction > 0 ? snapPoints : snapPoints.slice().reverse()
+    for (let point of points) {
+      if ((point - value) * direction > 0) {
+        setBrightnessPct(point)
+        return
+      }
+    }
   }
 
   FileView {
@@ -66,101 +81,181 @@ Item {
     color: Colors.transparent
     clip: true
 
-    ColumnLayout {
+    RowLayout {
       anchors.fill: parent
       anchors.leftMargin: 16
       anchors.rightMargin: 16
-      anchors.topMargin: 12
-      anchors.bottomMargin: 10
-      spacing: 12
+      anchors.topMargin: 18
+      anchors.bottomMargin: 18
+      spacing: 8
 
-      RowLayout {
-        Layout.fillWidth: true
-        Layout.fillHeight: false
-        spacing: 12
-
-        Text {
-          text: root.icon
-          color: Colors.foreground
-          font.family: Typography.icons.family
-          font.pixelSize: 18
-          Layout.preferredWidth: 22
-        }
-
-        Slider {
-          id: sliderRoot
-          Layout.fillWidth: true
-          Layout.preferredHeight: 24
-          fraction: root.fraction
-          ready: root.ready
-          trackHeight: 4
-          thumbBaseWidth: 20
-          thumbBaseHeight: 14
-          fillColor: Colors.blue
-          onMoved: f => root.setBrightnessFraction(f)
-        }
-
-        Label {
-          text: root.ready ? root.level + "%" : "-"
-          color: Colors.white
-          Layout.preferredWidth: 36
-          horizontalAlignment: Text.AlignRight
-        }
+      Text {
+        text: root.icon
+        color: Colors.foreground
+        font.family: Typography.icons.family
+        font.pixelSize: 18
+        Layout.preferredWidth: 22
       }
 
       Item {
-        id: presetContainer
+        id: sliderRoot
         Layout.fillWidth: true
         Layout.preferredHeight: 28
+        readonly property real pad: 14
+        readonly property real knobX: position(root.value)
+        property bool keyboardFocus: false
+        property real glowVisibility: knobHover.containsMouse || trackMouse.pressed || (activeFocus && keyboardFocus) ? 1 : 0
+        property real rippleProgress: 1
 
-        Rectangle {
-          id: presetHighlight
-          visible: root.activePresetIndex >= 0
-          width: (parent.width - 24) / 5
-          height: 28
-          x: root.activePresetIndex * (width + 6)
-          color: Colors.card
-          border.color: Colors.blue
-          border.width: 1
-          radius: Settings.rounding.sm
-          Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-          Behavior on width { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+        function position(value) { return pad + (width - 2 * pad) * (value - 1) / 99 }
+
+        Behavior on glowVisibility { NumberAnimation { duration: 250 } }
+        NumberAnimation {
+          id: ripple
+          target: sliderRoot
+          property: "rippleProgress"
+          from: 0
+          to: 1
+          duration: 450
+          easing.type: Easing.OutCubic
         }
 
-        RowLayout {
-          anchors.fill: parent
-          spacing: 6
+        Keys.onPressed: event => {
+          if (!root.ready) return
+          if (event.key === Qt.Key_Home) root.setBrightnessPct(1)
+          else if (event.key === Qt.Key_End) root.setBrightnessPct(100)
+          else if ([Qt.Key_Left, Qt.Key_Down, Qt.Key_Right, Qt.Key_Up].indexOf(event.key) >= 0) {
+            const direction = event.key === Qt.Key_Left || event.key === Qt.Key_Down ? -1 : 1
+            if (event.modifiers & Qt.ShiftModifier) root.stepSnap(direction)
+            else root.setBrightnessPct(root.value + direction)
+          } else return
+          keyboardFocus = true
+          event.accepted = true
+        }
 
+        Rectangle {
+          x: sliderRoot.pad
+          anchors.verticalCenter: parent.verticalCenter
+          width: parent.width - 2 * sliderRoot.pad
+          height: 4
+          radius: Settings.rounding.sm
+          color: Colors.card
+        }
+        Rectangle {
+          x: sliderRoot.pad
+          anchors.verticalCenter: parent.verticalCenter
+          width: sliderRoot.knobX - x
+          height: 4
+          radius: Settings.rounding.sm
+          color: Colors.blue
+        }
+        Repeater {
+          model: root.snapPoints
+          Rectangle {
+            required property int modelData
+            x: sliderRoot.position(modelData) - width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            width: 6
+            height: width
+            radius: width / 2
+            color: modelData <= root.value ? Colors.background : Colors.border
+          }
+        }
+
+        Item {
+          id: glow
+          x: sliderRoot.knobX - width / 2
+          anchors.verticalCenter: parent.verticalCenter
+          width: 20 + 40 * root.fraction
+          height: width
+          opacity: sliderRoot.glowVisibility * (0.3 + 0.7 * root.fraction)
           Repeater {
-            model: root.presets
-            delegate: Rectangle {
-              required property var modelData
+            model: 12
+            Rectangle {
               required property int index
-              readonly property bool isActive: root.ready && root.level === modelData
-              Layout.fillWidth: true
-              Layout.preferredHeight: 28
-              radius: Settings.rounding.sm
-              color: (chipMa.containsMouse && !isActive) ? Colors.surface : Colors.transparent
-              border.color: isActive ? Colors.transparent : Colors.border
-              border.width: 1
-
-            Label {
               anchors.centerIn: parent
-              text: modelData + "%"
-              color: isActive ? Colors.blue : (chipMa.containsMouse ? Colors.foreground : Colors.white)
-            }
-
-            MouseArea {
-              id: chipMa
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              enabled: root.ready
-              onClicked: root.setBrightnessPct(modelData)
+              width: glow.width * (1 - index / 12)
+              height: width
+              radius: width / 2
+              color: Colors.waybarActive
+              opacity: 0.045
             }
           }
         }
+        Rectangle {
+          x: sliderRoot.knobX - width / 2
+          anchors.verticalCenter: parent.verticalCenter
+          width: 22
+          height: width
+          radius: width / 2
+          color: Colors.transparent
+          border.width: 3
+          border.color: Colors.blue
+          opacity: root.snappedPoint !== -1 ? 0.3 : 0
         }
+        Rectangle {
+          x: sliderRoot.knobX - width / 2
+          anchors.verticalCenter: parent.verticalCenter
+          width: 14
+          height: width
+          radius: width / 2
+          color: Colors.transparent
+          border.width: 1
+          border.color: Colors.waybarActive
+          scale: 1 + 2 * sliderRoot.rippleProgress
+          opacity: 0.7 * (1 - sliderRoot.rippleProgress)
+        }
+        Rectangle {
+          x: sliderRoot.knobX - width / 2
+          anchors.verticalCenter: parent.verticalCenter
+          width: 14
+          height: width
+          radius: width / 2
+          color: Colors.waybarActive
+          border.width: 3
+          border.color: Colors.background
+        }
+        MouseArea {
+          id: trackMouse
+          anchors.fill: parent
+          enabled: root.ready
+          cursorShape: Qt.PointingHandCursor
+          preventStealing: true
+          function updateValue(mouse) {
+            const raw = Math.max(1, Math.min(100, 1 + 99 * (mouse.x - sliderRoot.pad) / Math.max(1, width - 2 * sliderRoot.pad)))
+            let next = raw
+            for (let point of root.snapPoints) {
+              if (Math.abs(raw - point) <= root.snapRange) { next = point; break }
+            }
+            root.setBrightnessPct(next)
+          }
+          onPressed: mouse => {
+            sliderRoot.keyboardFocus = false
+            sliderRoot.forceActiveFocus(Qt.MouseFocusReason)
+            updateValue(mouse)
+          }
+          onPositionChanged: mouse => { if (pressed) updateValue(mouse) }
+        }
+        MouseArea {
+          id: knobHover
+          x: sliderRoot.knobX - width / 2
+          anchors.verticalCenter: parent.verticalCenter
+          width: 28
+          height: width
+          enabled: root.ready
+          acceptedButtons: Qt.NoButton
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+        }
+      }
+
+      Label {
+        text: root.ready ? root.value + "%" : "-"
+        color: Colors.white
+        Layout.minimumWidth: 40
+        Layout.maximumWidth: 40
+        Layout.preferredWidth: 40
+        horizontalAlignment: Text.AlignRight
       }
     }
   }
