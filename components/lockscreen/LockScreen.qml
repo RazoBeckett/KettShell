@@ -28,6 +28,9 @@ Scope {
   property bool dotsVisible: true
 
   property var clockPoses: ({})
+  property var entryClockVisible: ({})
+  property var exitClockVisible: ({})
+  readonly property var monitors: Hyprland.monitors.values
   property var capturedFrames: ({})
   property string capturedClockText: ""
   property var presentedScreens: ({})
@@ -36,10 +39,21 @@ Scope {
 
   signal captureReady()
 
-  function setClockPose(screenName, textRect, pillRect, font) {
+  function setClockPose(screenName, textRect, pillRect, font, clock) {
     let next = Object.assign({}, clockPoses)
-    next[screenName] = { textRect: textRect, pillRect: pillRect, font: font }
+    next[screenName] = { textRect: textRect, pillRect: pillRect, font: font, clock: clock }
     clockPoses = next
+  }
+
+  function clockVisibilityByScreen() {
+    let visibility = ({})
+    for (let screen of Quickshell.screens) {
+      let clock = clockPoses[screen.name]?.clock
+      let workspace = monitors.find(monitor => monitor.name === screen.name)?.activeWorkspace
+      visibility[screen.name] = (clock?.visible ?? false) && (clock?.opacity ?? 0) > 0
+        && (clock?.barWindow?.visible ?? false) && !(workspace?.hasFullscreen ?? false)
+    }
+    return visibility
   }
 
   function clockPoseForScreen(screen, width) {
@@ -88,6 +102,7 @@ Scope {
     passwordBuffer = ""
     capturedFrames = ({})
     capturedClockText = timeText
+    entryClockVisible = clockVisibilityByScreen()
     presentedScreens = ({})
     settledScreens = ({})
     mode = "capturing"
@@ -176,6 +191,7 @@ Scope {
   function beginUnlock() {
     if (mode === "unlocking") return
     entryTimer.stop()
+    exitClockVisible = clockVisibilityByScreen()
     mode = "unlocking"
     dotsVisible = false
     iconVisible = false

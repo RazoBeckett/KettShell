@@ -138,7 +138,7 @@ Scope {
                   let pillPoint = clockPill.mapToItem(barContent, 0, 0)
                   lockScreen.setClockPose(screenScope.modelData.name,
                     Qt.rect(textPoint.x, textPoint.y, textRect.width, textRect.height),
-                    Qt.rect(pillPoint.x, pillPoint.y, width, height), textFont)
+                    Qt.rect(pillPoint.x, pillPoint.y, width, height), textFont, clockPill)
                 }
 
                 Component.onCompleted: Qt.callLater(syncClockPose)

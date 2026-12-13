@@ -19,9 +19,18 @@ WlSessionLockSurface {
   readonly property var restPose: lockRoot.clockPoseForScreen(surface.screen, surface.width)
   readonly property real smallFontSize: restPose.font.pixelSize
   readonly property real smallScale: smallFontSize / Math.max(1, largeFontSize)
+  readonly property bool entryClockVisible: lockRoot.entryClockVisible[screen?.name] ?? false
+  readonly property bool useClockFlight: lockRoot.mode === "unlocking"
+    ? (lockRoot.exitClockVisible[screen?.name] ?? false) : entryClockVisible
+
+  property real centerClockOpacity: lockRoot.clockTarget
+  Behavior on centerClockOpacity {
+    NumberAnimation { duration: 250; easing.type: Easing.InOutQuad }
+  }
 
   property real clockProgress: 0
   Behavior on clockProgress {
+    enabled: surface.useClockFlight
     SpringAnimation {
       spring: surface.lockRoot.mode === "unlocking" ? 2.0 : 3.0
       damping: surface.lockRoot.mode === "unlocking" ? 0.28 : 0.20
@@ -36,14 +45,14 @@ WlSessionLockSurface {
       clockLanded = true
     }
   }
-  readonly property real flightProgress: clockLanded ? 0 : Math.max(0, clockProgress)
+  readonly property real flightProgress: !useClockFlight ? 1 : (clockLanded ? 0 : Math.max(0, clockProgress))
   readonly property real clampedP: Math.min(1, flightProgress)
   readonly property bool atRest: flightProgress === 0
-  readonly property bool capturedClockMatches: bgLayer.hasScreenshot
+  readonly property bool capturedClockMatches: entryClockVisible && bgLayer.hasScreenshot
     && lockRoot.capturedClockText === lockRoot.timeText
-  readonly property real clockHandoff: lockRoot.mode === "unlocking"
+  readonly property real clockHandoff: !useClockFlight ? 0 : (lockRoot.mode === "unlocking"
     ? Math.max(0, Math.min(1, 1 - flightProgress / 0.15))
-    : (atRest && bgLayer.dimBlurProgress === 0 ? 1 : 0)
+    : (atRest && bgLayer.dimBlurProgress === 0 ? 1 : 0))
   property int settledFrames: 0
 
   Binding {
@@ -56,7 +65,8 @@ WlSessionLockSurface {
     target: inputRoot.Window.window
     function onFrameSwapped() {
       if (!surface.visible) return
-      let settled = surface.atRest && surface.lockRoot.clockTarget === 0
+      let settled = (surface.useClockFlight ? surface.atRest : surface.centerClockOpacity === 0)
+        && surface.lockRoot.clockTarget === 0
         && bgLayer.dimBlurProgress === 0 && !surface.lockRoot.capsuleVisible
         && Math.abs(capsule.appearScale) < 0.005
       surface.settledFrames = settled ? surface.settledFrames + 1 : 0
@@ -115,7 +125,7 @@ WlSessionLockSurface {
           sourceItem: screenshotImg
           sourceRect: Qt.rect(Math.max(0, pill.x - 6), pill.y, 4, pill.height)
           live: true
-          visible: bgLayer.hasScreenshot
+          visible: bgLayer.hasScreenshot && surface.entryClockVisible
           opacity: surface.capturedClockMatches ? 1 - surface.clockHandoff : 1
         }
 
@@ -161,7 +171,7 @@ WlSessionLockSurface {
     // Use the desktop font at rest so the final glyph rasterization also matches.
     Text {
       id: clockText
-      opacity: 1 - surface.clockHandoff
+      opacity: surface.useClockFlight ? 1 - surface.clockHandoff : surface.centerClockOpacity
       text: surface.lockRoot.timeText
       font: surface.atRest ? surface.restPose.font : Qt.font({
         family: surface.restPose.font.family,
@@ -192,7 +202,7 @@ WlSessionLockSurface {
       x: Math.round(surface.restPose.textRect.x)
       y: Math.round(surface.restPose.textRect.y)
       opacity: surface.clockHandoff
-      visible: !surface.capturedClockMatches
+      visible: surface.useClockFlight && !surface.capturedClockMatches
     }
 
     // Password input capsule
