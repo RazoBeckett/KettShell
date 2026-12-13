@@ -478,7 +478,7 @@ ColumnLayout {
       Layout.alignment: Qt.AlignVCenter
       spacing: 8
 
-      Label {
+      LabelMorph {
         text: Settings.ai.retentionDays === 0 ? "forever" : Settings.ai.retentionDays + " days"
         color: Colors.foreground
         useMono: true
