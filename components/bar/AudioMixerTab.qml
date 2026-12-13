@@ -63,7 +63,7 @@ ColumnLayout {
         onMoved: f => root.panel.setOutputFraction(f)
       }
 
-      Label {
+      LabelMorph {
         text: root.panel.sinkReady ? (root.panel.outMuted ? "0%" : root.panel.outVol + "%") : "-"
         color: Colors.white
         useMono: true
@@ -216,7 +216,7 @@ ColumnLayout {
         onMoved: f => root.panel.setInputFraction(f)
       }
 
-      Label {
+      LabelMorph {
         text: root.panel.sourceReady ? (root.panel.inMuted ? "0%" : root.panel.inVol + "%") : "-"
         color: Colors.white
         useMono: true
@@ -400,7 +400,7 @@ ColumnLayout {
                 Layout.fillWidth: true
               }
 
-              Label {
+              LabelMorph {
                 text: sMuted ? "0%" : Math.round(sVol * 100) + "%"
                 color: Colors.white
                 size: Typography.sizeXS
