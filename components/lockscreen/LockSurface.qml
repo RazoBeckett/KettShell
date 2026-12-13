@@ -38,6 +38,11 @@ WlSessionLockSurface {
   readonly property real flightProgress: clockLanded ? 0 : Math.max(0, clockProgress)
   readonly property real clampedP: Math.min(1, flightProgress)
   readonly property bool atRest: flightProgress === 0
+  readonly property bool capturedClockMatches: bgLayer.hasScreenshot
+    && lockRoot.capturedClockText === lockRoot.timeText
+  readonly property real clockHandoff: lockRoot.mode === "unlocking"
+    ? Math.max(0, Math.min(1, 1 - flightProgress / 0.15))
+    : (atRest && bgLayer.dimBlurProgress === 0 ? 1 : 0)
   property int settledFrames: 0
 
   Binding {
@@ -52,6 +57,7 @@ WlSessionLockSurface {
       if (!surface.visible) return
       let settled = surface.atRest && surface.lockRoot.clockTarget === 0
         && bgLayer.dimBlurProgress === 0 && !surface.lockRoot.capsuleVisible
+        && Math.abs(capsule.appearScale) < 0.005
       surface.settledFrames = settled ? surface.settledFrames + 1 : 0
       surface.lockRoot.surfacePresented(surface.screen.name, surface.settledFrames >= 2)
       if (surface.lockRoot.mode === "unlocking") inputRoot.Window.window.requestUpdate()
@@ -109,6 +115,7 @@ WlSessionLockSurface {
           sourceRect: Qt.rect(Math.max(0, pill.x - 6), pill.y, 4, pill.height)
           live: true
           visible: bgLayer.hasScreenshot
+          opacity: surface.capturedClockMatches ? 1 - surface.clockHandoff : 1
         }
 
         Image {
@@ -153,6 +160,7 @@ WlSessionLockSurface {
     // Use the desktop font at rest so the final glyph rasterization also matches.
     Text {
       id: clockText
+      opacity: 1 - surface.clockHandoff
       text: surface.lockRoot.timeText
       font: surface.atRest ? surface.restPose.font : Qt.font({
         family: surface.restPose.font.family,
@@ -174,6 +182,16 @@ WlSessionLockSurface {
       x: surface.atRest ? Math.round(surface.restPose.textRect.x)
         : restRight + (surface.width / 2 + width / 2 - restRight) * surface.flightProgress - width
       y: restTop + (surface.height * 0.22 - height / 2 - restTop) * surface.flightProgress
+    }
+
+    Text {
+      text: surface.lockRoot.timeText
+      font: surface.restPose.font
+      color: Colors.foreground
+      x: Math.round(surface.restPose.textRect.x)
+      y: Math.round(surface.restPose.textRect.y)
+      opacity: surface.clockHandoff
+      visible: !surface.capturedClockMatches
     }
 
     // Password input capsule

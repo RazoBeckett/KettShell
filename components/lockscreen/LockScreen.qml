@@ -29,6 +29,7 @@ Scope {
 
   property var clockPoses: ({})
   property var capturedFrames: ({})
+  property string capturedClockText: ""
   property var presentedScreens: ({})
   property var settledScreens: ({})
   property int pendingCaptures: 0
@@ -61,7 +62,7 @@ Scope {
       }
     } else if (mode === "unlocking") {
       settledScreens[screenName] = settled
-      if (unlockTimer.elapsedMs >= 1000 && Quickshell.screens.every(screen => settledScreens[screen.name])) {
+      if (Quickshell.screens.every(screen => settledScreens[screen.name])) {
         unlockTimer.stop()
         passwordBuffer = ""
         locked = false
@@ -86,6 +87,7 @@ Scope {
 
     passwordBuffer = ""
     capturedFrames = ({})
+    capturedClockText = timeText
     presentedScreens = ({})
     settledScreens = ({})
     mode = "capturing"
@@ -254,7 +256,7 @@ Scope {
   // +90ms: capsule collapses to small blob
   // +190ms: capsule scales out to nothing, clock springs back to top right
   // +440ms: dim & blur fade out (~250ms)
-  // After +1000ms, surfaces release the lock after two settled frame swaps.
+  // Surfaces release the lock after two settled frame swaps.
   Timer {
     id: unlockTimer
     property int elapsedMs: 0
