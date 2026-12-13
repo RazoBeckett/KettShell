@@ -1,3 +1,4 @@
+// Based on Torph by Lochie Axon (https://torph.lochie.me/)
 import "../../.."
 import QtQuick
 import "torph-engine.js" as Engine
