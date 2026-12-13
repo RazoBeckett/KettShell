@@ -1,7 +1,7 @@
 // Based on Torph by Lochie Axon (https://torph.lochie.me/)
 import "../../.."
 import QtQuick
-import "torph-engine.js" as Engine
+import "label-morph-engine.js" as Engine
 
 Item {
   id: root
@@ -91,7 +91,7 @@ Item {
 
   Component {
     id: segmentComponent
-    TorphSegment {}
+    LabelMorphSegment {}
   }
 
   Timer {

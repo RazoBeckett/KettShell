@@ -249,7 +249,7 @@ Item {
         }
       }
 
-      Torph {
+      LabelMorph {
         text: root.ready ? root.value + "%" : "-"
         color: Colors.white
         Layout.minimumWidth: 40
