@@ -14,7 +14,8 @@ WlSessionLockSurface {
   onVisibleChanged: if (visible) inputRoot.forceActiveFocus()
 
   readonly property real uiScale: surface.height > 0 ? surface.height / 1080.0 : 1.0
-  readonly property real largeFontSize: Math.round(surface.height * 0.35)
+  // Hyprlock's Pango font size is in points, converted at 96 DPI (scale-exempt).
+  readonly property real largeFontSize: 93 * 96 / 72
   readonly property var restPose: lockRoot.clockPoseForScreen(surface.screen, surface.width)
   readonly property real smallFontSize: restPose.font.pixelSize
   readonly property real smallScale: smallFontSize / Math.max(1, largeFontSize)
@@ -181,7 +182,7 @@ WlSessionLockSurface {
       readonly property real restTop: Math.round(surface.restPose.textRect.y)
       x: surface.atRest ? Math.round(surface.restPose.textRect.x)
         : restRight + (surface.width / 2 + width / 2 - restRight) * surface.flightProgress - width
-      y: restTop + (surface.height * 0.22 - height / 2 - restTop) * surface.flightProgress
+      y: restTop + (surface.height / 2 - 310 - height / 2 - restTop) * surface.flightProgress
     }
 
     Text {
