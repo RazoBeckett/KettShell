@@ -22,8 +22,8 @@ WlSessionLockSurface {
   property real clockProgress: 0
   Behavior on clockProgress {
     SpringAnimation {
-      spring: 2.0
-      damping: 0.28
+      spring: surface.lockRoot.mode === "unlocking" ? 2.0 : 3.0
+      damping: surface.lockRoot.mode === "unlocking" ? 0.28 : 0.20
       epsilon: 0.001
     }
   }
