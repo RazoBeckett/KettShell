@@ -21,7 +21,14 @@ Rectangle {
 
   function commit(value): void {
     let next = Number.isFinite(value) ? Math.round(value) : root.value
-    edited(Math.max(minimum, Math.min(maximum, next)))
+    next = Math.max(minimum, Math.min(maximum, next))
+    numberField.text = String(next)
+    edited(next)
+  }
+
+  function finishEditing(): void {
+    commit(parseInt(numberField.text))
+    numberField.focus = false
   }
 
   RowLayout {
@@ -45,11 +52,50 @@ Rectangle {
       selectByMouse: true
       clip: true
       validator: IntValidator { bottom: root.minimum; top: root.maximum }
-      Binding { target: numberField; property: "text"; value: String(root.value); when: !numberField.activeFocus }
+      Binding {
+        target: numberField
+        property: "text"
+        value: String(root.value)
+        when: !numberField.activeFocus
+        restoreMode: Binding.RestoreNone
+      }
+      onActiveFocusChanged: {
+        if (activeFocus) Qt.callLater(() => { if (numberField.activeFocus) numberField.selectAll() })
+      }
       onEditingFinished: root.commit(parseInt(text))
       onAccepted: focus = false
       Keys.onUpPressed: root.commit(root.value + root.step)
       Keys.onDownPressed: root.commit(root.value - root.step)
+
+      MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton
+        cursorShape: Qt.SizeHorCursor
+        preventStealing: true
+        property real startX: 0
+        property int startValue: 0
+        property bool adjusting: false
+
+        onPressed: mouse => {
+          startX = mouse.x
+          startValue = root.value
+          adjusting = false
+        }
+        onPositionChanged: mouse => {
+          if (!pressed) return
+          let delta = mouse.x - startX
+          if (Math.abs(delta) >= 6) adjusting = true
+          if (adjusting) root.commit(startValue + Math.trunc(delta / 6) * root.step)
+        }
+        onReleased: {
+          if (!adjusting) {
+            numberField.forceActiveFocus()
+            numberField.selectAll()
+          }
+          adjusting = false
+        }
+        onCanceled: adjusting = false
+      }
     }
 
     Label {

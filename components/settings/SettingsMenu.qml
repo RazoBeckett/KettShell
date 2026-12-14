@@ -19,6 +19,33 @@ Item {
   property int currentTab: 0
   property var settingsWindow: null
 
+  readonly property var focusedStepper: {
+    let item = root.Window.window?.activeFocusItem
+    while (item && item !== root) {
+      if (typeof item.finishEditing === "function") return item
+      item = item.parent
+    }
+    return null
+  }
+
+  MouseArea {
+    anchors.fill: parent
+    z: 1000
+    enabled: root.focusedStepper !== null
+    acceptedButtons: Qt.AllButtons
+    containmentMask: QtObject {
+      function contains(position: point): bool {
+        let stepper = root.focusedStepper
+        return stepper !== null && !stepper.contains(stepper.mapFromItem(root, position.x, position.y))
+      }
+    }
+    onPressed: mouse => {
+      root.focusedStepper.finishEditing()
+      root.forceActiveFocus()
+      mouse.accepted = false
+    }
+  }
+
   property real introBase: 0.0
   property real introSidebar: 0.0
   property real introContent: 0.0
