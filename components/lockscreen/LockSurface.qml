@@ -254,16 +254,18 @@ WlSessionLockSurface {
     // Password input capsule
     Item {
       id: capsule
-      readonly property real lockedWidth: 112 * surface.uiScale
-      readonly property real lockedHeight: 72 * surface.uiScale
-      readonly property real collapsedSize: 44 * surface.uiScale
-      readonly property real dotSize: 12 * surface.uiScale
-      readonly property real dotGap: 14 * surface.uiScale
-      readonly property real dotStep: 26 * surface.uiScale
+      readonly property real lockedWidth: 50
+      readonly property real lockedHeight: 50
+      readonly property real collapsedSize: 30
+      readonly property real dotSize: Math.round(lockedHeight * 0.25 / 2) * 2
+      readonly property real dotGap: Math.floor(dotSize * 0.30)
+      readonly property real dotStep: dotSize + dotGap
+      readonly property real dotsWidth: Math.max(0, surface.lockRoot.dotCount * dotStep - dotGap)
+      readonly property real sidePadding: lockedHeight / 2 + dotStep
 
       readonly property real targetWidth: surface.lockRoot.capsuleCollapsed
         ? collapsedSize
-        : lockedWidth + surface.lockRoot.dotCount * dotStep
+        : Math.min(Math.max(lockedWidth, surface.width - 32), Math.max(lockedWidth, dotsWidth + 2 * sidePadding))
       readonly property real targetHeight: surface.lockRoot.capsuleCollapsed
         ? collapsedSize
         : lockedHeight
@@ -274,6 +276,19 @@ WlSessionLockSurface {
       property real widthVelocity: 0
       property real shakeOffset: 0
       property real appearScale: surface.lockRoot.capsuleVisible ? 1 : 0
+
+      function syncDots(): void {
+        let count = surface.lockRoot.dotCount
+        while (passwordDots.count > count) passwordDots.remove(passwordDots.count - 1)
+        while (passwordDots.count < count) passwordDots.append({ slot: passwordDots.count })
+      }
+
+      Component.onCompleted: syncDots()
+      ListModel { id: passwordDots }
+      Connections {
+        target: surface.lockRoot
+        function onDotCountChanged() { capsule.syncDots() }
+      }
 
       Behavior on animWidth {
         enabled: surface.lockRoot.preferences.capsuleAnimation
@@ -331,7 +346,7 @@ WlSessionLockSurface {
       width: Math.max(1, animWidth)
       height: Math.max(1, animHeight + squashBulge)
       x: (surface.width - width) / 2 + shakeOffset
-      y: surface.height * 0.79 - height / 2
+      y: (surface.height - height) / 2 + 300
       scale: appearScale
       transformOrigin: Item.Center
       visible: appearScale > 0.005
@@ -403,7 +418,7 @@ WlSessionLockSurface {
         text: "lock"
         color: Colors.foreground
         font.family: Typography.icons.family
-        font.pixelSize: Math.max(1, Math.round(22 * surface.uiScale))
+        font.pixelSize: Math.max(1, Math.round(capsule.lockedHeight * 0.36))
         opacity: surface.lockRoot.iconVisible && surface.lockRoot.dotCount === 0 ? 1 : 0
 
         Behavior on opacity {
@@ -414,38 +429,40 @@ WlSessionLockSurface {
         }
       }
 
-      // Password dots
-      Row {
-        id: dotsRow
+      // Preserve existing delegates so typing animates only the newly added dot.
+      Item {
         anchors.centerIn: parent
-        spacing: capsule.dotGap
-        opacity: surface.lockRoot.dotsVisible ? 1 : 0
+        width: capsule.width
+        height: capsule.height
+        clip: true
 
-        Behavior on opacity {
-          NumberAnimation {
-            duration: 90
-            easing.type: Easing.OutCubic
+        Row {
+          id: dotsRow
+          anchors.centerIn: parent
+          spacing: capsule.dotGap
+          opacity: surface.lockRoot.dotsVisible ? 1 : 0
+
+          Behavior on opacity {
+            NumberAnimation {
+              duration: 90
+              easing.type: Easing.OutCubic
+            }
           }
-        }
 
-        Repeater {
-          model: surface.lockRoot.dotCount
+          Repeater {
+            model: passwordDots
 
-          delegate: Rectangle {
-            width: capsule.dotSize
-            height: capsule.dotSize
-            radius: width / 2
-            color: Colors.waybarActive
-            scale: 0
-            transformOrigin: Item.Center
-
-            Component.onCompleted: scale = 1
-
-            Behavior on scale {
-              enabled: surface.lockRoot.preferences.capsuleAnimation
-              NumberAnimation {
-                duration: 160
-                easing.type: Easing.OutBack
+            delegate: Rectangle {
+              width: capsule.dotSize
+              height: capsule.dotSize
+              radius: width / 2
+              color: Colors.waybarActive
+              opacity: 0
+              NumberAnimation on opacity {
+                from: 0
+                to: 1
+                duration: surface.lockRoot.preferences.capsuleAnimation ? 160 : 0
+                easing.type: Easing.OutCubic
               }
             }
           }
