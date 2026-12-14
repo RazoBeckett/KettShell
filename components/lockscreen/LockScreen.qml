@@ -11,6 +11,7 @@ Scope {
 
   property bool locked: false
   property bool capturing: false
+  property var preferences: Settings.lockscreenPreferences()
 
   // Shared lock state across all monitor surfaces
   property string mode: "unlocked" // unlocked | capturing | locking | locked | authenticating | unlocking
@@ -99,6 +100,7 @@ Scope {
     captureStartTimer.stop()
     captureFallbackTimer.stop()
 
+    preferences = Settings.lockscreenPreferences()
     passwordBuffer = ""
     capturedFrames = ({})
     capturedClockText = timeText
@@ -271,7 +273,7 @@ Scope {
   // 0ms: dots & icon fade (~90ms)
   // +90ms: capsule collapses to small blob
   // +190ms: capsule scales out to nothing, clock springs back to top right
-  // +440ms: dim & blur fade out (~250ms)
+  // +440ms: the complete background fades into the frozen desktop (~250ms).
   // Surfaces release the lock after two settled frame swaps.
   Timer {
     id: unlockTimer

@@ -20,20 +20,20 @@ WlSessionLockSurface {
   readonly property real smallFontSize: restPose.font.pixelSize
   readonly property real smallScale: smallFontSize / Math.max(1, largeFontSize)
   readonly property bool entryClockVisible: lockRoot.entryClockVisible[screen?.name] ?? false
-  readonly property bool useClockFlight: lockRoot.mode === "unlocking"
-    ? (lockRoot.exitClockVisible[screen?.name] ?? false) : entryClockVisible
+  readonly property bool useClockFlight: lockRoot.preferences.clockAnimation && (lockRoot.mode === "unlocking"
+    ? (lockRoot.exitClockVisible[screen?.name] ?? false) : entryClockVisible)
 
   property real centerClockOpacity: lockRoot.clockTarget
   Behavior on centerClockOpacity {
-    NumberAnimation { duration: 250; easing.type: Easing.InOutQuad }
+    NumberAnimation { duration: surface.lockRoot.preferences.fadeDuration; easing.type: Easing.InOutQuad }
   }
 
   property real clockProgress: 0
   Behavior on clockProgress {
     enabled: surface.useClockFlight
     SpringAnimation {
-      spring: surface.lockRoot.mode === "unlocking" ? 2.0 : 3.0
-      damping: surface.lockRoot.mode === "unlocking" ? 0.28 : 0.20
+      spring: surface.lockRoot.mode === "unlocking" ? 2.0 : ({ bouncy: 3.0, balanced: 2.5, gentle: 2.0 }[surface.lockRoot.preferences.springFeel] ?? 3.0)
+      damping: surface.lockRoot.mode === "unlocking" ? 0.28 : ({ bouncy: 0.20, balanced: 0.28, gentle: 0.36 }[surface.lockRoot.preferences.springFeel] ?? 0.20)
       epsilon: 0.001
     }
   }
@@ -84,21 +84,55 @@ WlSessionLockSurface {
     onVisibleChanged: if (visible) forceActiveFocus()
     Keys.onPressed: event => surface.lockRoot.handleKey(event)
 
-    // Frozen desktop screenshot (with wallpaper fallback) + animated blur + dim overlay
+    Image {
+      id: desktopBackdrop
+      anchors.fill: parent
+      source: bgLayer.hasScreenshot ? bgLayer.capturedFrame.url
+        : (Wallpapers.current ? Wallpapers.toFileUrl(Wallpapers.current) : "")
+      fillMode: Image.PreserveAspectCrop
+      cache: false
+      asynchronous: false
+    }
+
+    ShaderEffectSource {
+      readonly property rect pill: surface.restPose.pillRect
+      x: Math.floor(pill.x)
+      y: Math.floor(pill.y)
+      width: Math.ceil(pill.width)
+      height: Math.ceil(pill.height)
+      sourceItem: desktopBackdrop
+      sourceRect: Qt.rect(Math.max(0, pill.x - 6), pill.y, 4, pill.height)
+      live: true
+      visible: bgLayer.hasScreenshot && surface.entryClockVisible
+      opacity: surface.capturedClockMatches ? 1 - surface.clockHandoff : 1
+    }
+
+    // Fade the complete blurred background into the desktop, retaining its blur on exit.
     Item {
       id: bgLayer
       anchors.fill: parent
+      layer.enabled: true
+      opacity: surface.lockRoot.mode === "unlocking" || surface.lockRoot.preferences.source !== "snapshot"
+        ? dimBlurProgress : 1
 
       readonly property var capturedFrame: surface.lockRoot ? surface.lockRoot.capturedFrameForScreen(surface.screen) : null
       readonly property bool hasScreenshot: capturedFrame !== null && capturedFrame.url !== undefined
 
       property real dimBlurProgress: surface.lockRoot ? surface.lockRoot.dimProgress : 0
+      readonly property real effectProgress: surface.lockRoot.mode === "unlocking" ? 1 : dimBlurProgress
+      readonly property bool useScreenshot: hasScreenshot && surface.lockRoot.preferences.source === "snapshot"
       Behavior on dimBlurProgress {
         NumberAnimation {
           duration: surface.lockRoot.mode === "unlocking" ? 250 : 180
           easing.type: Easing.OutCubic
         }
       }
+
+      readonly property int passCount: surface.lockRoot.preferences.source === "solid"
+        ? 0 : surface.lockRoot.preferences.blurPasses
+      readonly property string imageSource: surface.lockRoot.preferences.source === "solid" ? ""
+        : (surface.lockRoot.preferences.source === "image" && surface.lockRoot.preferences.image
+          ? surface.lockRoot.preferences.image : (Wallpapers.current ? Wallpapers.toFileUrl(Wallpapers.current) : ""))
 
       Item {
         id: bgSourceHost
@@ -107,12 +141,12 @@ WlSessionLockSurface {
         Image {
           id: screenshotImg
           anchors.fill: parent
-          source: bgLayer.hasScreenshot ? bgLayer.capturedFrame.url : ""
+          source: bgLayer.useScreenshot ? bgLayer.capturedFrame.url : ""
           fillMode: Image.PreserveAspectCrop
           asynchronous: false
           cache: false
           smooth: true
-          visible: bgLayer.hasScreenshot
+          visible: bgLayer.useScreenshot
         }
 
         // Replace the baked clock with the adjacent gap before blurring the scene.
@@ -125,14 +159,14 @@ WlSessionLockSurface {
           sourceItem: screenshotImg
           sourceRect: Qt.rect(Math.max(0, pill.x - 6), pill.y, 4, pill.height)
           live: true
-          visible: bgLayer.hasScreenshot && surface.entryClockVisible
+          visible: bgLayer.useScreenshot && surface.entryClockVisible
           opacity: surface.capturedClockMatches ? 1 - surface.clockHandoff : 1
         }
 
         Image {
           id: wallpaperImg
           anchors.fill: parent
-          source: !bgLayer.hasScreenshot && Wallpapers.current ? Wallpapers.toFileUrl(Wallpapers.current) : ""
+          source: !bgLayer.useScreenshot ? bgLayer.imageSource : ""
           fillMode: Image.PreserveAspectCrop
           sourceSize.width: surface.width > 0 ? surface.width : (surface.screen ? surface.screen.width : 1920)
           sourceSize.height: surface.height > 0 ? surface.height : (surface.screen ? surface.screen.height : 1080)
@@ -141,22 +175,34 @@ WlSessionLockSurface {
           smooth: true
           mipmap: false
           autoTransform: false
-          visible: !bgLayer.hasScreenshot && source !== ""
+          visible: !bgLayer.useScreenshot && source !== ""
         }
 
         Rectangle {
           anchors.fill: parent
-          color: Colors.background
-          visible: !bgLayer.hasScreenshot && !Wallpapers.current
+          color: surface.lockRoot.preferences.backgroundColor || Colors.background
+          visible: !bgLayer.useScreenshot && (wallpaperImg.status !== Image.Ready || !wallpaperImg.source)
           z: -1
         }
 
-        layer.enabled: bgLayer.dimBlurProgress > 0.005
-        layer.effect: MultiEffect {
-          blurEnabled: true
-          blurMax: 32
-          blur: 0.5 * bgLayer.dimBlurProgress
-          autoPaddingEnabled: false
+      }
+
+      Repeater {
+        id: blurPasses
+        model: bgLayer.passCount
+        delegate: ShaderEffectSource {
+          required property int index
+          anchors.fill: parent
+          sourceItem: index === 0 ? bgSourceHost : blurPasses.itemAt(index - 1)
+          hideSource: true
+          live: true
+          layer.enabled: true
+          layer.effect: MultiEffect {
+            blurEnabled: true
+            blurMax: 64
+            blur: Math.min(1, surface.lockRoot.preferences.blurSize * Math.SQRT2 * 2 / 64) * bgLayer.effectProgress
+            autoPaddingEnabled: false
+          }
         }
       }
 
@@ -164,7 +210,7 @@ WlSessionLockSurface {
         id: dimOverlay
         anchors.fill: parent
         color: Colors.background
-        opacity: 0.55 * bgLayer.dimBlurProgress
+        opacity: surface.lockRoot.preferences.dimAmount / 100 * bgLayer.effectProgress
       }
     }
 
@@ -230,6 +276,7 @@ WlSessionLockSurface {
       property real appearScale: surface.lockRoot.capsuleVisible ? 1 : 0
 
       Behavior on animWidth {
+        enabled: surface.lockRoot.preferences.capsuleAnimation
         SpringAnimation {
           spring: 3.0
           damping: 0.22
@@ -238,6 +285,7 @@ WlSessionLockSurface {
       }
 
       Behavior on animHeight {
+        enabled: surface.lockRoot.preferences.capsuleAnimation
         SpringAnimation {
           spring: 3.0
           damping: 0.25
@@ -246,6 +294,7 @@ WlSessionLockSurface {
       }
 
       Behavior on appearScale {
+        enabled: surface.lockRoot.preferences.capsuleAnimation
         SpringAnimation {
           spring: 3.2
           damping: 0.28
@@ -274,7 +323,7 @@ WlSessionLockSurface {
         }
       }
 
-      readonly property real squashBulge: Math.max(
+      readonly property real squashBulge: !surface.lockRoot.preferences.capsuleAnimation ? 0 : Math.max(
         -5 * surface.uiScale,
         Math.min(5 * surface.uiScale, -widthVelocity * 0.012)
       )
@@ -393,6 +442,7 @@ WlSessionLockSurface {
             Component.onCompleted: scale = 1
 
             Behavior on scale {
+              enabled: surface.lockRoot.preferences.capsuleAnimation
               NumberAnimation {
                 duration: 160
                 easing.type: Easing.OutBack

@@ -85,19 +85,20 @@ Item {
     }
   }
 
-  onCurrentTabChanged: settingsFlick.contentY = 0
+  onCurrentTabChanged: Qt.callLater(() => settingsFlick.contentY = settingsFlick.originY)
 
   readonly property var tabsModel: [
     { name: "UI", icon: "sliders-horizontal" },
     { name: "Wallpaper", icon: "image" },
     { name: "Fonts", icon: "text-aa" },
+    { name: "Lock screen", icon: "lock" },
     { name: "AI", icon: "robot" },
     { name: "About", icon: "info" }
   ]
 
   Shortcut {
     sequence: "Escape"
-    enabled: !wallpaperTab.editingDir && !fontsTab.editingFont && !fontsTab.editingMono && !aiTab.editingKey && !aiTab.editingLang
+    enabled: !wallpaperTab.editingDir && !fontsTab.editingFont && !fontsTab.editingMono && !aiTab.editingKey && !aiTab.editingLang && !lockScreenTab.editing
     onActivated: root.playClose()
   }
 
@@ -381,6 +382,37 @@ Item {
               text: root.tabsModel[root.currentTab].name
               color: Colors.foreground
               weight: Font.Bold
+              Layout.fillWidth: true
+              Rectangle {
+                id: restoreButton
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: 28
+                height: 28
+                visible: root.currentTab === 3
+                radius: Settings.rounding.sm
+                color: restoreMouse.containsMouse ? Colors.card : Colors.transparent
+                Text {
+                  anchors.centerIn: parent
+                  text: "arrow-counter-clockwise"
+                  color: restoreMouse.containsMouse ? Colors.blue : Colors.white
+                  font.family: Typography.icons.family
+                  font.pixelSize: 18
+                }
+                MouseArea {
+                  id: restoreMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: Settings.restoreLockscreenDefaults()
+                }
+                Tooltip {
+                  anchorItem: restoreButton
+                  barWindow: root.settingsWindow
+                  text: "Restore defaults"
+                  hovered: restoreMouse.containsMouse && restoreButton.visible && root.open
+                }
+              }
             }
 
             Rectangle {
@@ -407,8 +439,9 @@ Item {
                 UiTab { visible: root.currentTab === 0; Layout.fillWidth: true }
                 WallpaperTab { id: wallpaperTab; visible: root.currentTab === 1; Layout.fillWidth: true }
                 FontsTab { id: fontsTab; visible: root.currentTab === 2; Layout.fillWidth: true; commitDisplay: root.commitDisplay }
-                AITab { id: aiTab; visible: root.currentTab === 3; Layout.fillWidth: true; settingsWindow: root.settingsWindow }
-                AboutTab { visible: root.currentTab === 4; Layout.fillWidth: true }
+                LockScreenTab { id: lockScreenTab; visible: root.currentTab === 3; Layout.fillWidth: true; settingsWindow: root.settingsWindow }
+                AITab { id: aiTab; visible: root.currentTab === 4; Layout.fillWidth: true; settingsWindow: root.settingsWindow }
+                AboutTab { visible: root.currentTab === 5; Layout.fillWidth: true }
 
                 Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
               }
