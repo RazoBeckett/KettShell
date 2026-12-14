@@ -46,3 +46,7 @@ singleton Dictation 1.0 services/Dictation.qml
 BarVisualizer 1.0 components/dictation/BarVisualizer.qml
 DictationOsd 1.0 components/dictation/DictationOsd.qml
 AITab 1.0 components/settings/AITab.qml
+LockScreen 1.0 components/lockscreen/LockScreen.qml
+LockSurface 1.0 components/lockscreen/LockSurface.qml
+LockScreenTab 1.0 components/settings/LockScreenTab.qml
+NumericStepper 1.0 components/shared/NumericStepper.qml

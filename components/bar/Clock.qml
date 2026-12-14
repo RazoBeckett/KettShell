@@ -11,6 +11,11 @@ Item {
   property string displayText: Qt.formatDateTime(clock.date, "hh:mm")
   property var barWindow: null
 
+  readonly property rect textRect: Qt.rect(
+    row.x + tickHost.x + outgoing.x, row.y + tickHost.y + outgoing.y,
+    outgoing.width, outgoing.height)
+  readonly property font textFont: outgoing.font
+
   readonly property string tipText: Qt.formatDateTime(clock.date, "hh:mm:ss") + "\n" + Qt.formatDateTime(clock.date, "MMM d, yyyy")
 
   HoverHandler { id: hover }

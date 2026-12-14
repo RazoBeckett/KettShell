@@ -56,6 +56,7 @@ Scope {
   WallpaperPicker { id: wallpaperPicker }
   SettingsWindow {}
   DictationOsd {}
+  LockScreen { id: lockScreen }
 
   Component.onCompleted: closePopouts()
 
@@ -106,6 +107,8 @@ Scope {
 
             RowLayout {
               spacing: Sizing.moduleSpacing
+              onXChanged: Qt.callLater(clockPill.syncClockPose)
+              onYChanged: Qt.callLater(clockPill.syncClockPose)
 
               Brightness {
                 id: brightnessPill
@@ -127,7 +130,25 @@ Scope {
                 shell: root
               }
               Clock {
+                id: clockPill
                 barWindow: barWindow
+                function syncClockPose() {
+                  if (!screenScope.modelData || width <= 0 || height <= 0) return
+                  let textPoint = clockPill.mapToItem(barContent, textRect.x, textRect.y)
+                  let pillPoint = clockPill.mapToItem(barContent, 0, 0)
+                  lockScreen.setClockPose(screenScope.modelData.name,
+                    Qt.rect(textPoint.x, textPoint.y, textRect.width, textRect.height),
+                    Qt.rect(pillPoint.x, pillPoint.y, width, height), textFont, clockPill)
+                }
+
+                Component.onCompleted: Qt.callLater(syncClockPose)
+                onXChanged: Qt.callLater(syncClockPose)
+                onTextRectChanged: Qt.callLater(syncClockPose)
+                onTextFontChanged: Qt.callLater(syncClockPose)
+                Connections {
+                  target: barContent
+                  function onWidthChanged() { Qt.callLater(clockPill.syncClockPose) }
+                }
               }
             }
           }
