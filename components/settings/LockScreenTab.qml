@@ -38,6 +38,7 @@ ColumnLayout {
     subtitle: "Choose what appears behind the clock."
     OriginDropdown {
       id: sourceMenu
+      minimumMenuWidth: width
       Layout.preferredWidth: 180
       Layout.maximumWidth: 180
       Layout.preferredHeight: 32
@@ -149,6 +150,7 @@ ColumnLayout {
     opacity: enabled ? 1 : 0.4
     OriginDropdown {
       id: springMenu
+      minimumMenuWidth: width
       Layout.preferredWidth: 144
       Layout.maximumWidth: 144
       Layout.preferredHeight: 32
