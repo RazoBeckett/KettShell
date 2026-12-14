@@ -178,6 +178,11 @@ Scope {
     }
 
     let modifiers = event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
+    if (event.key === Qt.Key_U && modifiers === Qt.ControlModifier) {
+      passwordBuffer = ""
+      event.accepted = true
+      return
+    }
     if (modifiers !== Qt.NoModifier) return
 
     let ch = event.text
