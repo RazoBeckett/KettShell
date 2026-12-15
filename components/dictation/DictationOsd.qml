@@ -20,8 +20,8 @@ Scope {
   readonly property string dictationState: Dictation.state
   // Last non-idle state, so the exit plays on the face that was showing.
   property string displayState: "recording"
-  property real rise: 0
-  property real fade: 0
+  readonly property real rise: motion.rise
+  readonly property real fade: motion.fade
   property bool expanded: false
   property bool closing: false
   property int elapsedSec: 0
@@ -64,22 +64,23 @@ Scope {
   onDisplayStateChanged: if (root.displayState === "error") errorPulse.restart()
 
   function showOsd(): void {
-    closeSequence.stop()
     collapseTimer.stop()
     errorPulse.stop()
     pill.scale = 1
     root.closing = false
     root.expanded = true
-    openSequence.restart()
   }
 
   function hideOsd(): void {
-    openSequence.stop()
     errorPulse.stop()
     pill.scale = 1
     root.closing = true
-    closeSequence.restart()
     collapseTimer.restart()
+  }
+
+  OsdMotion {
+    id: motion
+    shown: root.shown
   }
 
   IpcHandler {
@@ -104,18 +105,6 @@ Scope {
     description: "Dictate while held"
     onPressed: Dictation.begin()
     onReleased: Dictation.stop()
-  }
-
-  ParallelAnimation {
-    id: openSequence
-    NumberAnimation { target: root; property: "rise"; to: 1; duration: 460; easing.type: Easing.OutBack; easing.overshoot: 1.12 }
-    NumberAnimation { target: root; property: "fade"; to: 1; duration: 300; easing.type: Easing.OutCubic }
-  }
-
-  ParallelAnimation {
-    id: closeSequence
-    NumberAnimation { target: root; property: "rise"; to: 0; duration: 460; easing.type: Easing.OutBack; easing.overshoot: 1.12 }
-    NumberAnimation { target: root; property: "fade"; to: 0; duration: 300; easing.type: Easing.OutCubic }
   }
 
   // Error only, so the pop stays a signal instead of decoration.
@@ -157,8 +146,8 @@ Scope {
 
     ClippingRectangle {
       id: pill
-      anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 64 }
-      height: 54
+      anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Sizing.osdBottomMargin }
+      height: Sizing.osdHeight
       width: root.expanded ? root.faceWidth : height
       radius: root.expanded ? Settings.rounding.lg : height / 2
       color: Qt.rgba(Colors.surface.r, Colors.surface.g, Colors.surface.b, 0.96)

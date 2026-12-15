@@ -26,6 +26,7 @@ MorphingPopup 1.0 components/shared/MorphingPopup.qml
 Toggle 1.0 components/shared/Toggle.qml
 Slider 1.0 components/shared/Slider.qml
 Label 1.0 components/shared/Label.qml
+OsdMotion 1.0 components/shared/OsdMotion.qml
 LabelMorph 1.0 components/shared/label-morph/LabelMorph.qml
 LabelMorphSegment 1.0 components/shared/label-morph/LabelMorphSegment.qml
 PressableItem 1.0 components/shared/PressableItem.qml
@@ -45,6 +46,7 @@ FontsTab 1.0 components/settings/FontsTab.qml
 singleton Dictation 1.0 services/Dictation.qml
 BarVisualizer 1.0 components/dictation/BarVisualizer.qml
 DictationOsd 1.0 components/dictation/DictationOsd.qml
+VolumeBrightnessOsd 1.0 components/osd/VolumeBrightnessOsd.qml
 AITab 1.0 components/settings/AITab.qml
 LockScreen 1.0 components/lockscreen/LockScreen.qml
 LockSurface 1.0 components/lockscreen/LockSurface.qml
