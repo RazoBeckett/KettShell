@@ -26,7 +26,7 @@ MorphingPopup 1.0 components/shared/MorphingPopup.qml
 Toggle 1.0 components/shared/Toggle.qml
 Slider 1.0 components/shared/Slider.qml
 Label 1.0 components/shared/Label.qml
-OsdMotion 1.0 components/shared/OsdMotion.qml
+Osd 1.0 components/shared/Osd.qml
 LabelMorph 1.0 components/shared/label-morph/LabelMorph.qml
 LabelMorphSegment 1.0 components/shared/label-morph/LabelMorphSegment.qml
 PressableItem 1.0 components/shared/PressableItem.qml

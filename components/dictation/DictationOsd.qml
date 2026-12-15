@@ -2,8 +2,6 @@ import "../.."
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
-import Quickshell.Wayland
-import Quickshell.Widgets
 import QtQuick
 import QtQuick.Layouts
 
@@ -20,10 +18,6 @@ Scope {
   readonly property string dictationState: Dictation.state
   // Last non-idle state, so the exit plays on the face that was showing.
   property string displayState: "recording"
-  readonly property real rise: motion.rise
-  readonly property real fade: motion.fade
-  property bool expanded: false
-  property bool closing: false
   property int elapsedSec: 0
 
   function formatElapsed(sec: int): string {
@@ -64,23 +58,15 @@ Scope {
   onDisplayStateChanged: if (root.displayState === "error") errorPulse.restart()
 
   function showOsd(): void {
-    collapseTimer.stop()
     errorPulse.stop()
-    pill.scale = 1
-    root.closing = false
-    root.expanded = true
+    osd.cardScale = 1
+    osd.show()
   }
 
   function hideOsd(): void {
     errorPulse.stop()
-    pill.scale = 1
-    root.closing = true
-    collapseTimer.restart()
-  }
-
-  OsdMotion {
-    id: motion
-    shown: root.shown
+    osd.cardScale = 1
+    osd.dismiss()
   }
 
   IpcHandler {
@@ -111,17 +97,8 @@ Scope {
   SequentialAnimation {
     id: errorPulse
     PauseAnimation { duration: 300 }
-    NumberAnimation { target: pill; property: "scale"; to: 1.035; duration: 135; easing.type: Easing.OutCubic }
-    NumberAnimation { target: pill; property: "scale"; to: 1.0; duration: 165; easing.type: Easing.OutCubic }
-  }
-
-  Timer {
-    id: collapseTimer
-    interval: 520
-    onTriggered: {
-      root.expanded = false
-      root.closing = false
-    }
+    NumberAnimation { target: osd; property: "cardScale"; to: 1.035; duration: 135; easing.type: Easing.OutCubic }
+    NumberAnimation { target: osd; property: "cardScale"; to: 1.0; duration: 165; easing.type: Easing.OutCubic }
   }
 
   Timer {
@@ -133,134 +110,107 @@ Scope {
     onTriggered: root.elapsedSec = Math.max(0, Math.floor((Date.now() - Dictation.startMs) / 1000))
   }
 
-  PanelWindow {
-    id: win
+  Osd {
+    id: osd
     screen: Quickshell.primaryScreen || null
-    visible: root.shown || root.closing
-    anchors { top: true; bottom: true; left: true; right: true }
-    color: Colors.transparent
-    exclusionMode: ExclusionMode.Ignore
-    mask: Region { item: pill }
-    WlrLayershell.namespace: "kettshell-dictation"
-    WlrLayershell.layer: WlrLayer.Overlay
+    namespace: "kettshell-dictation"
+    contentWidth: root.faceWidth
+    borderColor: root.pillBorder
+    stackIndex: 0
 
-    ClippingRectangle {
-      id: pill
-      anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Sizing.osdBottomMargin }
-      height: Sizing.osdHeight
-      width: root.expanded ? root.faceWidth : height
-      radius: root.expanded ? Settings.rounding.lg : height / 2
-      color: Qt.rgba(Colors.surface.r, Colors.surface.g, Colors.surface.b, 0.96)
-      border.width: 1
-      border.color: root.pillBorder
-      contentUnderBorder: true
-      opacity: root.fade
-      transform: Translate { y: 130 * (1 - root.rise) }
+    HoverHandler { id: pillHover }
 
-      Behavior on width {
-        enabled: root.shown
-        NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.18 }
+    RowLayout {
+      id: recordingFace
+      anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+      spacing: 10
+      opacity: osd.shown && root.displayState === "recording" ? 1 : 0
+      scale: osd.shown && root.displayState === "recording" ? 1 : 0.92
+      Behavior on opacity { NumberAnimation { duration: 220 } }
+      Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
+
+      BarVisualizer {
+        Layout.preferredWidth: 78
+        Layout.preferredHeight: 32
+        Layout.alignment: Qt.AlignVCenter
+        barCount: 9
+        active: osd.shown && Dictation.state === "recording"
+        level: Dictation.voiceLevel
       }
-      Behavior on radius {
-        enabled: root.shown
-        NumberAnimation { duration: 460; easing.type: Easing.OutBack; easing.overshoot: 1.12 }
+
+      Label {
+        Layout.alignment: Qt.AlignVCenter
+        text: root.formatElapsed(root.elapsedSec)
+        useMono: true
+        color: Colors.white
       }
-      Behavior on border.color { ColorAnimation { duration: 300 } }
 
-      HoverHandler { id: pillHover }
+      Item {
+        id: actions
+        property real reveal: pillHover.hovered ? 1 : 0
+        Behavior on reveal { NumberAnimation { duration: 280; easing.type: Easing.OutBack; easing.overshoot: 1.18 } }
+        visible: reveal > 0.02
+        Layout.preferredWidth: Math.max(0, reveal * 70)
+        Layout.preferredHeight: 30
+        Layout.alignment: Qt.AlignVCenter
+        clip: true
 
-      RowLayout {
-        id: recordingFace
-        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-        spacing: 10
-        opacity: root.shown && root.displayState === "recording" ? 1 : 0
-        scale: root.shown && root.displayState === "recording" ? 1 : 0.92
-        Behavior on opacity { NumberAnimation { duration: 220 } }
-        Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
+        Row {
+          anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+          spacing: 10
 
-        BarVisualizer {
-          Layout.preferredWidth: 78
-          Layout.preferredHeight: 32
-          Layout.alignment: Qt.AlignVCenter
-          barCount: 9
-          active: root.shown && Dictation.state === "recording"
-          level: Dictation.voiceLevel
-        }
-
-        Label {
-          Layout.alignment: Qt.AlignVCenter
-          text: root.formatElapsed(root.elapsedSec)
-          useMono: true
-          color: Colors.white
-        }
-
-        Item {
-          id: actions
-          property real reveal: pillHover.hovered ? 1 : 0
-          Behavior on reveal { NumberAnimation { duration: 280; easing.type: Easing.OutBack; easing.overshoot: 1.18 } }
-          visible: reveal > 0.02
-          Layout.preferredWidth: Math.max(0, reveal * 70)
-          Layout.preferredHeight: 30
-          Layout.alignment: Qt.AlignVCenter
-          clip: true
-
-          Row {
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            spacing: 10
-
-            FaceButton {
-              icon: "x"
-              tone: Colors.red
-              reveal: actions.reveal
-              onClicked: Dictation.cancel()
-            }
-            FaceButton {
-              icon: "check"
-              tone: Colors.green
-              reveal: actions.reveal
-              onClicked: Dictation.stop()
-            }
+          FaceButton {
+            icon: "x"
+            tone: Colors.red
+            reveal: actions.reveal
+            onClicked: Dictation.cancel()
+          }
+          FaceButton {
+            icon: "check"
+            tone: Colors.green
+            reveal: actions.reveal
+            onClicked: Dictation.stop()
           }
         }
       }
+    }
 
-      StatusFace {
-        id: transcribingFace
-        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-        tone: Colors.blue
-        glyph: "brain"
-        loadingMode: true
-        cancellable: true
-        onCancelled: Dictation.cancel()
-        faceActive: root.shown && root.displayState === "transcribing"
-      }
+    StatusFace {
+      id: transcribingFace
+      anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+      tone: Colors.blue
+      glyph: "brain"
+      loadingMode: true
+      cancellable: true
+      onCancelled: Dictation.cancel()
+      faceActive: osd.shown && root.displayState === "transcribing"
+    }
 
-      StatusFace {
-        id: typingFace
-        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-        tone: Colors.yellow
-        glyph: "keyboard"
-        loadingMode: true
-        faceActive: root.shown && root.displayState === "typing"
-      }
+    StatusFace {
+      id: typingFace
+      anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+      tone: Colors.yellow
+      glyph: "keyboard"
+      loadingMode: true
+      faceActive: osd.shown && root.displayState === "typing"
+    }
 
-      StatusFace {
-        id: doneFace
-        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-        glyph: "check"
-        tone: Colors.green
-        label: Dictation.lastAction === "copied" ? "Copied" : "Pasted"
-        faceActive: root.shown && root.displayState === "done"
-      }
+    StatusFace {
+      id: doneFace
+      anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+      glyph: "check"
+      tone: Colors.green
+      label: Dictation.lastAction === "copied" ? "Copied" : "Pasted"
+      faceActive: osd.shown && root.displayState === "done"
+    }
 
-      StatusFace {
-        id: errorFace
-        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-        glyph: "smiley-blank"
-        tone: Colors.red
-        label: "No speech detected"
-        faceActive: root.shown && root.displayState === "error"
-      }
+    StatusFace {
+      id: errorFace
+      anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+      glyph: "smiley-blank"
+      tone: Colors.red
+      label: "No speech detected"
+      faceActive: osd.shown && root.displayState === "error"
     }
   }
 
