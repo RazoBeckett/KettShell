@@ -60,12 +60,12 @@ Scope {
 
   function resetBrightnessBaseline(): void {
     root.lastBrightness = root.brightnessSource && root.brightnessSource.ready
-      ? Number(root.brightnessSource.raw) : null
+      ? Number(root.brightnessSource.level) : null
   }
 
   function observeBrightness(): void {
     if (!root.brightnessSource || !root.brightnessSource.ready) return
-    const brightness = Number(root.brightnessSource.raw)
+    const brightness = Number(root.brightnessSource.level)
     const changed = root.lastBrightness !== null && brightness !== root.lastBrightness
     root.lastBrightness = brightness
     if (!changed || !root.fullscreen) return
@@ -90,7 +90,7 @@ Scope {
   Connections {
     target: root.brightnessSource
     function onReadyChanged() { root.resetBrightnessBaseline() }
-    function onRawChanged() { root.observeBrightness() }
+    function onLevelChanged() { root.observeBrightness() }
   }
 
   PwObjectTracker { objects: [root.sink] }

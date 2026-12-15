@@ -118,6 +118,8 @@ Scope {
                 id: brightnessPill
                 shell: root
                 barWindow: barWindow
+                focused: !!screenScope.monitor && screenScope.monitor.focused
+                screenName: screenScope.modelData.name
               }
               Volume {
                 id: volumePill

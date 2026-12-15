@@ -1,6 +1,4 @@
 import "../.."
-import Quickshell
-import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 
@@ -9,6 +7,7 @@ Item {
 
   property bool open: false
   property var shell: null
+  property var brightnessSource: null
   readonly property int contentWidth: 360
   readonly property int contentHeight: 64
   readonly property bool showing: open
@@ -17,12 +16,8 @@ Item {
   implicitWidth: contentWidth
   implicitHeight: contentHeight
 
-  property string device: "intel_backlight"
-  readonly property string dir: `/sys/class/backlight/${device}`
-  readonly property bool ready: brightness.loaded && maxBrightness.loaded
-  readonly property real raw: brightness.loaded ? parseFloat(brightness.text()) : 0
-  readonly property real max: maxBrightness.loaded ? parseFloat(maxBrightness.text()) : 1
-  readonly property int level: ready ? Math.round((raw / max) * 100) : 0
+  readonly property bool ready: !!brightnessSource && brightnessSource.ready
+  readonly property int level: ready ? brightnessSource.level : 0
   readonly property string icon: {
     if (!ready) return "sun"
     if (level <= 33) return "sun-dim"
@@ -50,7 +45,7 @@ Item {
     const previousSnap = snappedPoint
     value = next
     if (snappedPoint !== -1 && snappedPoint !== previousSnap) ripple.restart()
-    Quickshell.execDetached(["brightnessctl", "set", next + "%"])
+    brightnessSource.setBrightnessPct(next)
   }
 
   function stepSnap(direction) {
@@ -61,18 +56,6 @@ Item {
         return
       }
     }
-  }
-
-  FileView {
-    id: brightness
-    path: `${root.dir}/brightness`
-    watchChanges: true
-    onFileChanged: reload()
-  }
-
-  FileView {
-    id: maxBrightness
-    path: `${root.dir}/max_brightness`
   }
 
   Rectangle {
