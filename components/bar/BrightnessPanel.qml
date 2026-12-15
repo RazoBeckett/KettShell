@@ -16,7 +16,8 @@ Item {
   implicitWidth: contentWidth
   implicitHeight: contentHeight
 
-  readonly property bool ready: !!brightnessSource && brightnessSource.ready
+  readonly property bool ready: !!brightnessSource && brightnessSource.ready === true
+    && Number.isFinite(brightnessSource.level) && typeof brightnessSource.setBrightnessPct === "function"
   readonly property int level: ready ? brightnessSource.level : 0
   readonly property string icon: {
     if (!ready) return "sun"
