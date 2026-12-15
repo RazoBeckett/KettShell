@@ -13,17 +13,20 @@ WrapperMouseArea {
   property var shell: null
   property var barWindow: null
   property bool focused: false
+  property bool fallbackIpcTarget: false
   property string screenName: ""
 
   property string device: "intel_backlight"
   readonly property string dir: `/sys/class/backlight/${device}`
-  readonly property bool ready: brightness.loaded && maxBrightness.loaded
   readonly property real raw: brightness.loaded ? parseFloat(brightness.text()) : 0
-  readonly property real max: maxBrightness.loaded ? parseFloat(maxBrightness.text()) : 1
+  readonly property real reportedMax: maxBrightness.loaded ? parseFloat(maxBrightness.text()) : 1
+  readonly property bool ready: brightness.loaded && maxBrightness.loaded && Number.isFinite(raw) && Number.isFinite(reportedMax) && reportedMax > 0
+  readonly property real max: Math.max(1, Number.isFinite(reportedMax) ? reportedMax : 1)
   readonly property int reportedLevel: ready ? Math.round((raw / max) * 100) : 0
   property int requestedLevel: -1
   property int pendingLevel: -1
   readonly property int level: requestedLevel >= 1 ? requestedLevel : reportedLevel
+  signal adjustmentRequested(int level)
   readonly property string icon: {
     if (!ready) return "sun"
     if (level <= 33) return "sun-dim"
@@ -56,7 +59,10 @@ WrapperMouseArea {
   function setBrightnessPct(pct) {
     if (!root.ready) return
     const next = Math.max(1, Math.min(100, Math.round(pct)))
-    if (next === root.level) return
+    if (next === root.level) {
+      root.adjustmentRequested(next)
+      return
+    }
 
     root.requestedLevel = next
     root.pendingLevel = next
@@ -72,7 +78,7 @@ WrapperMouseArea {
   }
 
   function clearRequestedLevelIfSettled() {
-    if (brightnessWriter.running || root.pendingLevel >= 1 || root.requestedLevel < 1) return
+    if (!root.ready || brightnessWriter.running || root.pendingLevel >= 1 || root.requestedLevel < 1) return
 
     const roundingTolerance = Math.max(1, Math.ceil(50 / root.max))
     if (Math.abs(root.reportedLevel - root.requestedLevel) <= roundingTolerance) root.requestedLevel = -1
@@ -106,7 +112,10 @@ WrapperMouseArea {
     command: []
     onExited: (exitCode, exitStatus) => {
       if (root.pendingLevel >= 1) root.startPendingWrite()
-      else if (exitCode === 0) root.clearRequestedLevelIfSettled()
+      else if (exitCode === 0) {
+        brightness.reload()
+        root.clearRequestedLevelIfSettled()
+      }
       else {
         root.requestedLevel = -1
         brightness.reload()
@@ -115,7 +124,7 @@ WrapperMouseArea {
   }
 
   IpcHandler {
-    target: root.focused ? "brightness" : `brightness-${root.screenName}`
+    target: root.focused || root.fallbackIpcTarget ? "brightness" : `brightness-${root.screenName}`
 
     function increase(): void { root.adjustBrightness(10) }
     function decrease(): void { root.adjustBrightness(-10) }

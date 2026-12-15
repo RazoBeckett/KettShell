@@ -91,6 +91,14 @@ Scope {
     target: root.brightnessSource
     function onReadyChanged() { root.resetBrightnessBaseline() }
     function onLevelChanged() { root.observeBrightness() }
+    function onAdjustmentRequested(level) {
+      root.lastBrightness = Number(level)
+      if (!root.fullscreen) return
+      root.kind = "brightness"
+      root.value = level
+      root.muted = false
+      osd.show()
+    }
   }
 
   PwObjectTracker { objects: [root.sink] }

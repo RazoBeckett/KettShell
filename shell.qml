@@ -69,6 +69,8 @@ Scope {
       required property var modelData
       readonly property var monitor: Hyprland.monitorFor(modelData)
       readonly property bool fullscreen: monitor && monitor.activeWorkspace ? monitor.activeWorkspace.hasFullscreen : false
+      readonly property bool fallbackBrightnessTarget: !Hyprland.focusedMonitor
+        && Quickshell.screens.length > 0 && modelData.name === Quickshell.screens[0].name
 
       PanelWindow {
         id: barWindow
@@ -119,6 +121,7 @@ Scope {
                 shell: root
                 barWindow: barWindow
                 focused: !!screenScope.monitor && screenScope.monitor.focused
+                fallbackIpcTarget: screenScope.fallbackBrightnessTarget
                 screenName: screenScope.modelData.name
               }
               Volume {
