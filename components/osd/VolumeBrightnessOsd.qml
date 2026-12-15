@@ -144,8 +144,9 @@ Scope {
         useMono: true
         size: Typography.sizeSM
         color: Colors.white
-        duration: 280
+        duration: 160
         easingType: Easing.OutCubic
+        interruptOnUpdate: true
       }
     }
   }

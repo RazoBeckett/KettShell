@@ -252,6 +252,7 @@ Item {
       LabelMorph {
         text: root.ready ? root.value + "%" : "-"
         color: Colors.white
+        interruptOnUpdate: true
         Layout.minimumWidth: 40
         Layout.maximumWidth: 40
         Layout.preferredWidth: 40

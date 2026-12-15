@@ -27,6 +27,7 @@ Item {
 
   property int duration: 400
   property int easingType: Easing.OutExpo
+  property bool interruptOnUpdate: false
   property string locale: "en"
   property bool disabled: false
   property bool animateSize: true
@@ -134,6 +135,12 @@ Item {
       return
     }
     if (_morphing) {
+      if (interruptOnUpdate) {
+        _hasPending = false
+        coalesceTimer.stop()
+        startMorph(text)
+        return
+      }
       _pendingText = text
       _hasPending = true
       if (!coalesceTimer.running) coalesceTimer.start()
