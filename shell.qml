@@ -75,7 +75,6 @@ Scope {
       PanelWindow {
         id: barWindow
         screen: screenScope.modelData
-        visible: !screenScope.fullscreen
 
         anchors {
           top: true
