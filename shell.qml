@@ -1,5 +1,6 @@
 import "components"
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Layouts
@@ -66,10 +67,15 @@ Scope {
     Scope {
       id: screenScope
       required property var modelData
+      readonly property var monitor: Hyprland.monitorFor(modelData)
+      readonly property bool fullscreen: monitor && monitor.activeWorkspace ? monitor.activeWorkspace.hasFullscreen : false
+      readonly property bool fallbackBrightnessTarget: !Hyprland.focusedMonitor
+        && Quickshell.screens.length > 0 && modelData.name === Quickshell.screens[0].name
 
       PanelWindow {
         id: barWindow
         screen: screenScope.modelData
+        visible: !screenScope.fullscreen
 
         anchors {
           top: true
@@ -114,6 +120,9 @@ Scope {
                 id: brightnessPill
                 shell: root
                 barWindow: barWindow
+                focused: !!screenScope.monitor && screenScope.monitor.focused
+                fallbackIpcTarget: screenScope.fallbackBrightnessTarget
+                screenName: screenScope.modelData.name
               }
               Volume {
                 id: volumePill
@@ -166,6 +175,12 @@ Scope {
           : root.activePopoutOwner === volumePill ? volumePill
           : root.activePopoutOwner === networkPill ? networkPill
           : root.activePopoutOwner === batteryPill ? batteryPill : null
+      }
+
+      VolumeBrightnessOsd {
+        screen: screenScope.modelData
+        brightnessSource: brightnessPill
+        fullscreen: screenScope.fullscreen && !!screenScope.monitor && screenScope.monitor.focused
       }
     }
   }
