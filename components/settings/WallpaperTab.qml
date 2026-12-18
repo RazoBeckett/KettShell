@@ -43,7 +43,7 @@ ColumnLayout {
       }
 
       Label {
-        text: Wallpapers.all.length + " images"
+        text: Wallpapers.scanning ? "Scanning…" : Wallpapers.all.length + " images"
         color: Colors.white
       }
     }
@@ -59,7 +59,7 @@ ColumnLayout {
         radius: Settings.rounding.md
         color: root.editingDir || fieldMa.containsMouse ? Colors.surface : Colors.transparent
         border.color: {
-          if (Wallpapers.directoryState !== "ok" && !root.editingDir) return Colors.red
+          if (!Wallpapers.scanning && Wallpapers.directoryState !== "ok" && !root.editingDir) return Colors.red
           return root.editingDir ? Colors.blue : Colors.border
         }
         border.width: 1
@@ -181,11 +181,13 @@ ColumnLayout {
       visible: !root.editingDir && (Wallpapers.directoryState !== "ok" || Wallpapers.expandedWallDir !== Settings.wallpaper.directory)
       Layout.fillWidth: true
       wrapMode: Text.WordWrap
-      color: Wallpapers.directoryState === "ok" ? Colors.white : Colors.red
+      color: Wallpapers.scanning || Wallpapers.directoryState === "ok" ? Colors.white : Colors.red
       opacity: Wallpapers.directoryState === "ok" ? 0.65 : 1.0
       size: Typography.sizeXS
       text: {
         switch (Wallpapers.directoryState) {
+          case "scanning": return "Scanning…"
+          case "scanError": return "Could not scan this folder — try refreshing"
           case "ok": return "Using: " + Wallpapers.expandedWallDir
           case "empty": return "Directory not set — please set a valid path"
           case "nohome": return "Can't find your home folder — use a full path"

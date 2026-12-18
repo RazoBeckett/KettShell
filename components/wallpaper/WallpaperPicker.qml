@@ -308,6 +308,8 @@ Scope {
               visible: Wallpapers.all.length === 0
               text: {
                 switch (Wallpapers.directoryState) {
+                  case "scanning": return "Scanning…"
+                  case "scanError": return "Could not scan the wallpaper directory — try refreshing or check Settings"
                   case "empty": return "Wallpaper directory not set — please set a path in Settings"
                   case "nohome": return "Can't find home folder — use a full path\n" + Settings.wallpaper.directory
                   case "missing": return "Wallpaper directory not found — please check Settings\n" + Settings.wallpaper.directory
@@ -316,7 +318,7 @@ Scope {
                   default: return Wallpapers.all.length === 0 ? "No wallpapers found in this folder\n" + Settings.wallpaper.directory : ""
                 }
               }
-              color: Wallpapers.directoryState === "ok" ? Colors.white : Colors.red
+              color: Wallpapers.scanning || Wallpapers.directoryState === "ok" ? Colors.white : Colors.red
               opacity: 0.85
               font.family: Typography.sans.family
               font.pixelSize: Typography.sizeSM

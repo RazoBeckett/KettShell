@@ -13,65 +13,57 @@ Singleton {
 
   readonly property string expandedWallDir: PathUtil.normalize(Settings.wallpaper.directory, home)
 
-  // Values: "empty" | "nohome" | "missing" | "notADir" | "noPerm" | "ok"
-  // Start optimistic ("ok"/"empty"/"nohome") to avoid flashing red before the sh check completes.
-  property string directoryState: expandedWallDir === ""
-    ? (Settings.wallpaper.directory.trim().length > 0 ? "nohome" : "empty")
-    : "ok"
+  property var scanResult: ({ state: "scanning", files: [], lower: [] })
+  readonly property string directoryState: scanResult.state
+  readonly property bool scanning: directoryState === "scanning"
   readonly property bool directoryExists: directoryState === "ok"
-  property bool rescanPending: false
+  readonly property list<string> all: scanResult.files
+
+  property int requestedGeneration: 0
+  property var activeScan: null
 
   Timer {
     id: debounce
     interval: 250
-    onTriggered: root.rescan()
+    onTriggered: root.startScan()
   }
 
-  function rescan(): void {
-    if (dirCheckProc.running || listProc.running) {
-      rescanPending = true
-      return
-    }
-    rescanPending = false
-    dirCheckProc.running = true
-  }
-
-  function finishScan(): void {
-    if (rescanPending) rescan()
-  }
-
-  // POSIX sh validation — no bashisms. Reports why the path is broken.
-  Process {
-    id: dirCheckProc
-    command: [
-      "sh", "-c",
-      'if [ -z "$1" ]; then echo empty; elif [ ! -e "$1" ]; then echo missing; elif [ ! -d "$1" ]; then echo notADir; elif [ ! -r "$1" ] || [ ! -x "$1" ]; then echo noPerm; else echo ok; fi',
-      "sh",
-      root.expandedWallDir
-    ]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        let s = (text || "").trim()
-        if (s === "empty" && Settings.wallpaper.directory.trim().length > 0) {
-          s = "nohome"
-        }
-        if (s === "empty" || s === "nohome" || s === "missing" || s === "notADir" || s === "noPerm" || s === "ok") {
-          root.directoryState = s
-        } else {
-          root.directoryState = "missing"
-        }
-        if (s === "ok") {
-          listProc.running = true
-        } else {
-          root.all = []
-          root.finishScan()
-        }
-      }
+  function requestScan(delayed: bool): void {
+    requestedGeneration++
+    scanResult = { state: "scanning", files: [], lower: [] }
+    if (delayed) debounce.restart()
+    else {
+      debounce.stop()
+      Qt.callLater(root.startScan)
     }
   }
 
-  property list<string> all: []
-  property var allLower: []
+  function startScan(): void {
+    if (activeScan || debounce.running || !scanning) return
+    activeScan = {
+      generation: requestedGeneration,
+      path: expandedWallDir,
+      nohome: expandedWallDir === "" && Settings.wallpaper.directory.trim().length > 0
+    }
+    scanProc.running = true
+  }
+
+  function finishScan(success: bool, output: string): void {
+    const request = activeScan
+    if (!request) return
+    activeScan = null
+    if (request.generation === requestedGeneration) {
+      const lines = output.split("\n")
+      let state = success ? lines.shift() : "scanError"
+      if (state === "empty" && request.nohome) state = "nohome"
+      if (["empty", "nohome", "missing", "notADir", "noPerm", "ok"].indexOf(state) < 0) state = "scanError"
+      const files = state === "ok" ? lines.filter(path => path !== "") : []
+      const lower = files.map(path => fileName(path).toLowerCase())
+      scanResult = { state: state, files: files, lower: lower }
+      if (!Settings.wallpaper.current && files.length > 0) Settings.wallpaper.current = files[0]
+    }
+    Qt.callLater(root.startScan)
+  }
 
   readonly property string current: Settings.wallpaper.current
 
@@ -122,13 +114,14 @@ Singleton {
   }
 
   function query(filter: string): list<string> {
+    const result = scanResult
     if (!filter || filter.trim() === "")
-      return all
+      return result.files
     let q = filter.trim().toLowerCase()
     let scored = []
-    for (let i = 0; i < all.length; i++) {
-      let s = fuzzyScore(q, allLower[i])
-      if (s > 0) scored.push([all[i], s])
+    for (let i = 0; i < result.files.length; i++) {
+      let s = fuzzyScore(q, result.lower[i])
+      if (s > 0) scored.push([result.files[i], s])
     }
     scored.sort((a, b) => b[1] - a[1])
     let out = []
@@ -144,71 +137,49 @@ Singleton {
   }
 
   function refresh(): void {
-    rescan()
+    requestScan(false)
   }
 
-  /*
-   * Default to the first wallpaper when none is selected yet.
-   */
-  onAllChanged: {
-    let lower = []
-    for (let i = 0; i < all.length; i++) lower.push(fileName(all[i]).toLowerCase())
-    allLower = lower
-    if (
-      !Settings.wallpaper.current &&
-      root.all.length > 0
-    ) {
-      Settings.wallpaper.current = root.all[0]
-    }
-  }
-
-  /*
-   * Find wallpapers.
-   */
   Process {
-    id: listProc
+    id: scanProc
 
-    // Directory comes in as $1 so sh never re-parses its content.
+    // Capture find's status before sorting so partial scans cannot look successful.
     command: [
-      "sh",
-      "-c",
-      'find -L "$1" -type f ! -name "$(printf "*\\n*")" ' +
-        '\\( ' +
-        '-iname "*.jpg" -o ' +
-        '-iname "*.jpeg" -o ' +
-        '-iname "*.png" -o ' +
-        '-iname "*.webp" -o ' +
-        '-iname "*.bmp" -o ' +
-        '-iname "*.gif" ' +
-        '\\) 2>/dev/null | sort',
-      "list-wallpapers",
-      root.expandedWallDir
+      "sh", "-c", `
+        if [ -z "$1" ]; then echo empty
+        elif [ ! -e "$1" ]; then echo missing
+        elif [ ! -d "$1" ]; then echo notADir
+        elif [ ! -r "$1" ] || [ ! -x "$1" ]; then echo noPerm
+        else
+          echo ok
+          files=$(find -L "$1" -type f ! -name "$(printf '*\\n*')" \\
+            \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o \\
+               -iname '*.webp' -o -iname '*.bmp' -o -iname '*.gif' \\) 2>/dev/null) || exit 1
+          printf '%s\\n' "$files" | sort
+        fi
+      `,
+      "scan-wallpapers",
+      root.activeScan ? root.activeScan.path : ""
     ]
 
-    stdout: StdioCollector {
-      onStreamFinished: {
-        let t = (text || "").trim()
+    stdout: StdioCollector { id: scanOutput }
 
-        if (t === "") {
-          root.all = []
-        } else {
-          root.all = t
-            .split("\n")
-            .filter(
-              s => s.trim().length > 0
-            )
-        }
-        root.finishScan()
-      }
+    // Process finishes its collectors before emitting exited.
+    onExited: (exitCode, exitStatus) => root.finishScan(exitCode === 0 && exitStatus === 0, scanOutput.text)
+    onRunningChanged: {
+      if (running || !root.activeScan) return
+      const request = root.activeScan
+      Qt.callLater(() => {
+        if (!scanProc.running && root.activeScan === request) root.finishScan(false, "")
+      })
     }
   }
 
-  Component.onCompleted: root.rescan()
-
-  /*
-   * Re-check and re-list when the wallpaper directory changes.
-   */
-  onExpandedWallDirChanged: debounce.restart()
+  Component.onCompleted: root.requestScan(false)
+  Connections {
+    target: Settings.wallpaper
+    function onDirectoryChanged() { root.requestScan(true) }
+  }
 
   /*
    * IPC
