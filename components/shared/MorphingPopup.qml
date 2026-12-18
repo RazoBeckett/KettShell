@@ -305,7 +305,7 @@ PanelWindow {
 
   Component {
     id: brightnessPanel
-    BrightnessPanel { open: root.open; shell: root.shell; brightnessSource: root.targetItem }
+    BrightnessPanel { open: root.open; shell: root.shell; brightnessSource: BrightnessControl }
   }
   Component {
     id: volumePanel

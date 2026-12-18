@@ -52,3 +52,4 @@ LockScreen 1.0 components/lockscreen/LockScreen.qml
 LockSurface 1.0 components/lockscreen/LockSurface.qml
 LockScreenTab 1.0 components/settings/LockScreenTab.qml
 NumericStepper 1.0 components/shared/NumericStepper.qml
+singleton BrightnessControl 1.0 services/BrightnessControl.qml

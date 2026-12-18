@@ -1,5 +1,6 @@
 import "components"
 import Quickshell
+import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
@@ -72,6 +73,14 @@ Scope {
       readonly property bool fallbackBrightnessTarget: !Hyprland.focusedMonitor
         && Quickshell.screens.length > 0 && modelData.name === Quickshell.screens[0].name
 
+      IpcHandler {
+        target: (screenScope.monitor && screenScope.monitor.focused) || screenScope.fallbackBrightnessTarget
+          ? "brightness" : `brightness-${screenScope.modelData.name}`
+
+        function increase(): void { BrightnessControl.adjustBrightness(10) }
+        function decrease(): void { BrightnessControl.adjustBrightness(-10) }
+      }
+
       PanelWindow {
         id: barWindow
         screen: screenScope.modelData
@@ -119,9 +128,6 @@ Scope {
                 id: brightnessPill
                 shell: root
                 barWindow: barWindow
-                focused: !!screenScope.monitor && screenScope.monitor.focused
-                fallbackIpcTarget: screenScope.fallbackBrightnessTarget
-                screenName: screenScope.modelData.name
               }
               Volume {
                 id: volumePill
@@ -178,7 +184,7 @@ Scope {
 
       VolumeBrightnessOsd {
         screen: screenScope.modelData
-        brightnessSource: brightnessPill
+        brightnessSource: BrightnessControl
         fullscreen: screenScope.fullscreen && !!screenScope.monitor && screenScope.monitor.focused
       }
     }
