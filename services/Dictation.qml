@@ -11,10 +11,10 @@ Singleton {
   id: root
 
   // idle | recording | transcribing | typing | done | error
-  readonly property string state: utterance.state
-  readonly property string errorMessage: utterance.errorMessage
+  readonly property string state: attempt.state
+  readonly property string errorMessage: attempt.errorMessage
   // pasted | copied
-  readonly property string lastAction: utterance.lastAction
+  readonly property string lastAction: attempt.lastAction
   readonly property real peak: peakMonitor.peak
   property real voiceLevel: 0
   property real noiseFloor: 0.005
@@ -24,7 +24,7 @@ Singleton {
   readonly property real speechThreshold: Math.max(0.02, noiseFloor * 2.5 + 0.005)
   readonly property string historyPath: Quickshell.dataPath("transcripts.jsonl")
 
-  readonly property string liveText: utterance.liveText
+  readonly property string liveText: attempt.liveText
 
   // Timings for recording endpointing and the pill.
   readonly property int initialSilenceMs: 10000
@@ -32,7 +32,7 @@ Singleton {
   readonly property int errorMs: 2000
   readonly property int doneMs: 1400
 
-  // Snapshot for the current utterance, filled at begin() so history and
+  // Snapshot for the current Dictation attempt, filled at begin() so history and
   // the stream use the same values even if Settings change mid recording.
   property double startMs: 0
   property double uploadStartMs: 0
@@ -61,7 +61,7 @@ Singleton {
   }
 
   function begin(): void {
-    if (!utterance.canStart) return
+    if (!attempt.canStart) return
     if (Settings.ai.deepgramKey.trim() === "") {
       notify("Dictation", "Add a Deepgram API key in Settings > AI")
       return
@@ -80,7 +80,7 @@ Singleton {
     root.snapPunctuate = Settings.ai.punctuate
     root.snapConfidence = -1
     captureContext()
-    utterance.start({
+    attempt.start({
       model: root.snapModel,
       language: root.snapLanguage,
       smartFormat: root.snapSmartFormat,
@@ -93,13 +93,13 @@ Singleton {
     if (root.state !== "recording") return
     root.voiceLevel = 0
     root.uploadStartMs = Date.now()
-    utterance.stop()
+    attempt.stop()
   }
 
   function cancel(): void {
     resetTimer.stop()
     root.voiceLevel = 0
-    utterance.cancel()
+    attempt.cancel()
   }
 
   function toggle(): void {
@@ -194,8 +194,8 @@ Singleton {
     if (dropped) historyFile.setText(kept.length === 0 ? "" : kept.join("\n") + "\n")
   }
 
-  Utterance {
-    id: utterance
+  DictationAttempt {
+    id: attempt
     autoCopy: Settings.ai.autoCopy
     onRecognized: (text, confidence) => {
       root.snapConfidence = confidence
@@ -233,6 +233,6 @@ Singleton {
 
   Timer {
     id: resetTimer
-    onTriggered: utterance.dismissFeedback()
+    onTriggered: attempt.dismissFeedback()
   }
 }

@@ -17,7 +17,7 @@ Existing files hot-reload. Adding or renaming files, or editing `qmldir`, requir
 - Preserve bindings for values supplied by a parent or service. Let reusable controls report user intent through signals, with the owner deciding how to apply it.
 - Store user preferences in `Settings`; derive presentation values from them. Keep transient interaction state out of persisted preferences.
 - Keep popout selection under shell ownership. Route opening and closing through the shell's existing coordination so switching controls or screens preserves the single active popout.
-- Choose screen ownership explicitly. A surface belongs to its initiating screen; focus-dependent actions follow desktop focus. Review behavior when focus changes or a screen disappears.
+- Choose screen ownership explicitly. A surface may belong to its initiating screen or intentionally appear on multiple screens; keep shared state coordinated across replicas. Focus-dependent actions follow desktop focus. Review behavior when focus changes or a screen disappears.
 
 ## Visual consistency
 
