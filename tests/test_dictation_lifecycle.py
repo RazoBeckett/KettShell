@@ -22,12 +22,12 @@ class DictationLifecycleTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         services = self.root / "services"
         services.mkdir()
-        for name in ("Dictation.qml", "Utterance.qml"):
+        for name in ("Dictation.qml", "DictationAttempt.qml"):
             shutil.copy(ROOT / "services" / name, services / name)
         (self.root / "qmldir").write_text(
             "singleton Settings 1.0 Settings.qml\n"
             "singleton Dictation 1.0 services/Dictation.qml\n"
-            "Utterance 1.0 services/Utterance.qml\n"
+            "DictationAttempt 1.0 services/DictationAttempt.qml\n"
         )
         (self.root / "Settings.qml").write_text('''pragma Singleton
 import QtQuick

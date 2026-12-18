@@ -106,6 +106,10 @@ _Avoid_: Battery mode
 The speech-to-text feature that captures audio from the **Default input device** and delivers a **Transcript** to the focused application or clipboard.
 _Avoid_: AI (when referring specifically to speech dictation)
 
+**Dictation attempt**:
+One use of **Dictation**, from activation through completion, failure, or cancellation, including recognition and delivery of any resulting **Transcript**.
+_Avoid_: Utterance (when referring to the whole attempt)
+
 **Utterance**:
 The speech captured during one **Dictation** recording, from its start until manual or silence-based stopping.
 _Avoid_: Transcript (when referring to the spoken input)
