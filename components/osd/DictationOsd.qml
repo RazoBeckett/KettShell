@@ -55,7 +55,11 @@ Scope {
 
   onShownChanged: shown ? showOsd() : hideOsd()
 
-  onDisplayStateChanged: if (root.displayState === "error") errorPulse.restart()
+  onDisplayStateChanged: {
+    errorPulse.stop()
+    osd.cardScale = 1
+    if (root.displayState === "error") errorPulse.restart()
+  }
 
   function showOsd(): void {
     errorPulse.stop()
@@ -122,6 +126,7 @@ Scope {
 
     RowLayout {
       id: recordingFace
+      enabled: osd.shown && root.displayState === "recording"
       anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
       spacing: 10
       opacity: osd.shown && root.displayState === "recording" ? 1 : 0
@@ -209,7 +214,7 @@ Scope {
       anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
       glyph: "smiley-blank"
       tone: Colors.red
-      label: "No speech detected"
+      label: Dictation.errorMessage
       faceActive: osd.shown && root.displayState === "error"
     }
   }
@@ -258,6 +263,7 @@ Scope {
     property bool cancellable: false
     signal cancelled()
 
+    enabled: faceActive
     spacing: 10
     opacity: faceActive ? 1 : 0
     scale: faceActive ? 1 : 0.92

@@ -7,14 +7,14 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 
-// Streams 16 kHz mono PCM through pw-record and websocat; requires pkill for shutdown.
 Singleton {
   id: root
 
   // idle | recording | transcribing | typing | done | error
-  property string state: "idle"
+  readonly property string state: utterance.state
+  readonly property string errorMessage: utterance.errorMessage
   // pasted | copied
-  property string lastAction: "pasted"
+  readonly property string lastAction: utterance.lastAction
   readonly property real peak: peakMonitor.peak
   property real voiceLevel: 0
   property real noiseFloor: 0.005
@@ -24,18 +24,7 @@ Singleton {
   readonly property real speechThreshold: Math.max(0.02, noiseFloor * 2.5 + 0.005)
   readonly property string historyPath: Quickshell.dataPath("transcripts.jsonl")
 
-  property string committed: ""
-  property string interim: ""
-  readonly property string liveText: (committed + " " + interim).trim()
-  property real confidenceSum: 0
-  property int confidenceCount: 0
-
-  // websocat concatenates JSON objects without separators.
-  property int scanPosition: 0
-  property int messageStart: -1
-  property int depth: 0
-  property bool inString: false
-  property bool escaped: false
+  readonly property string liveText: utterance.liveText
 
   // Timings for recording endpointing and the pill.
   readonly property int initialSilenceMs: 10000
@@ -55,27 +44,6 @@ Singleton {
   property string snapAppTitle: ""
   property double snapConfidence: -1
 
-  // Deepgram streaming URL, snapshot aware so the request matches history.
-  // mip_opt_out keeps audio out of training, retained only to process.
-  readonly property string streamUrl: {
-    const model = root.snapModel || Settings.ai.model
-    const lang = root.snapLanguage || Settings.ai.language
-    const smart = root.snapModel ? root.snapSmartFormat : Settings.ai.smartFormat
-    const punct = root.snapModel ? root.snapPunctuate : Settings.ai.punctuate
-    const params = [
-      "model=" + encodeURIComponent(model),
-      "encoding=linear16",
-      "sample_rate=16000",
-      "channels=1",
-      "interim_results=true",
-      "smart_format=" + smart,
-      "punctuate=" + punct,
-      "language=" + encodeURIComponent(lang),
-      "mip_opt_out=true"
-    ]
-    return "wss://api.deepgram.com/v1/listen?" + params.join("&")
-  }
-
   function notify(summary: string, body: string): void {
     Quickshell.execDetached(["notify-send", "-a", "KettShell", summary, body])
   }
@@ -93,13 +61,12 @@ Singleton {
   }
 
   function begin(): void {
-    if (root.state !== "idle") return
-    // A previous stream may still be draining after a cancel.
-    if (stream.running) return
+    if (!utterance.canStart) return
     if (Settings.ai.deepgramKey.trim() === "") {
       notify("Dictation", "Add a Deepgram API key in Settings > AI")
       return
     }
+    resetTimer.stop()
     root.startMs = Date.now()
     root.uploadStartMs = 0
     root.voiceLevel = 0
@@ -112,35 +79,31 @@ Singleton {
     root.snapSmartFormat = Settings.ai.smartFormat
     root.snapPunctuate = Settings.ai.punctuate
     root.snapConfidence = -1
-    root.committed = ""
-    root.interim = ""
-    root.confidenceSum = 0
-    root.confidenceCount = 0
     captureContext()
-    root.state = "recording"
-    stream.running = true
+    utterance.start({
+      model: root.snapModel,
+      language: root.snapLanguage,
+      smartFormat: root.snapSmartFormat,
+      punctuate: root.snapPunctuate,
+      key: Settings.ai.deepgramKey
+    })
   }
 
   function stop(): void {
     if (root.state !== "recording") return
     root.voiceLevel = 0
     root.uploadStartMs = Date.now()
-    root.state = "transcribing"
-    // Let the stream flush audio and final results before exiting.
-    stream.signal(15)
+    utterance.stop()
   }
 
   function cancel(): void {
-    if (root.state === "idle") return
     resetTimer.stop()
-    finishTimer.stop()
     root.voiceLevel = 0
-    root.state = "idle"
-    stream.signal(15)
+    utterance.cancel()
   }
 
   function toggle(): void {
-    if (root.state === "idle") begin()
+    if (root.state === "idle" || root.state === "done" || root.state === "error") begin()
     else if (root.state === "recording") stop()
     else cancel()
   }
@@ -168,86 +131,6 @@ Singleton {
     const silenceMs = root.speechStarted ? root.trailingSilenceMs : root.initialSilenceMs
     const silenceStartMs = root.speechStarted ? root.lastSpeechMs : root.startMs
     if (now - silenceStartMs >= silenceMs) root.stop()
-  }
-
-  function resetParser(base: int): void {
-    root.scanPosition = base
-    root.messageStart = -1
-    root.depth = 0
-    root.inString = false
-    root.escaped = false
-  }
-
-  // The collector supplies all stdout; scan only newly received characters.
-  function consume(buf: string): void {
-    let i = root.scanPosition
-    if (buf.length < i) {
-      resetParser(0)
-      i = 0
-    }
-    let depth = root.depth
-    let start = root.messageStart
-    let inString = root.inString
-    let escaped = root.escaped
-
-    for (; i < buf.length; i++) {
-      const ch = buf[i]
-      if (inString) {
-        if (escaped) escaped = false
-        else if (ch === "\\") escaped = true
-        else if (ch === "\"") inString = false
-      } else if (ch === "\"") {
-        inString = true
-      } else if (ch === "{") {
-        if (depth === 0) start = i
-        depth++
-      } else if (ch === "}") {
-        if (depth > 0) {
-          depth--
-          if (depth === 0 && start >= 0) {
-            handleMessage(buf.substring(start, i + 1))
-            start = -1
-          }
-        }
-      }
-    }
-
-    // A multibyte character split across two reads decodes as U+FFFD for
-    // now, so re-scan any trailing ones next time instead of skipping them.
-    let end = buf.length
-    while (end > 0 && buf.charCodeAt(end - 1) === 0xFFFD) end--
-
-    root.depth = depth
-    root.messageStart = start
-    root.inString = inString
-    root.escaped = escaped
-    root.scanPosition = end
-  }
-
-  function handleMessage(raw: string): void {
-    let message
-    try {
-      message = JSON.parse(raw)
-    } catch (e) {
-      return
-    }
-    if (message.type !== "Results") return
-
-    const alt = message.channel?.alternatives?.[0]
-    const text = alt?.transcript ? String(alt.transcript).trim() : ""
-
-    if (message.is_final) {
-      if (text) {
-        root.committed = (root.committed + " " + text).trim()
-        if (typeof alt.confidence === "number") {
-          root.confidenceSum += alt.confidence
-          root.confidenceCount++
-        }
-      }
-      root.interim = ""
-    } else {
-      root.interim = text
-    }
   }
 
   function countWords(text: string): int {
@@ -311,76 +194,19 @@ Singleton {
     if (dropped) historyFile.setText(kept.length === 0 ? "" : kept.join("\n") + "\n")
   }
 
-  function finish(): void {
-    if (root.state !== "transcribing") return
-    // Preserve interim words when recording stops before a final result.
-    const text = root.liveText
-    root.snapConfidence = root.confidenceCount > 0 ? root.confidenceSum / root.confidenceCount : -1
-    if (text === "") {
-      appendHistory("", "empty")
-      root.state = "error"
-      resetTimer.interval = errorMs
-      resetTimer.restart()
-      return
+  Utterance {
+    id: utterance
+    autoCopy: Settings.ai.autoCopy
+    onRecognized: (text, confidence) => {
+      root.snapConfidence = confidence
+      root.appendHistory(text, text === "" ? "empty" : "success")
     }
-    appendHistory(text, "success")
-    root.state = "typing"
-    typer.text = text
-    typer.running = true
-  }
-
-  Process {
-    id: stream
-    environment: ({ DEEPGRAM_API_KEY: Settings.ai.deepgramKey })
-    // SIGTERM stops only pw-record. Append 1.5 s of silence and keep the
-    // socket open briefly so Deepgram can finalize the remaining words.
-    command: ["sh", "-c", `
-      trap 'pkill -P $$ -x pw-record' TERM INT
-      pw-record --container raw --latency=20ms --rate 16000 --channels 1 --format s16 - |
-        { cat; head -c 48000 /dev/zero; sleep 0.4; } |
-        websocat -b "$1" -H="Authorization: Token $DEEPGRAM_API_KEY" &
-      wait
-      wait
-    `, "sh", root.streamUrl]
-
-    // Skip output retained by the collector from the previous run.
-    onStarted: root.resetParser(streamOut.text.length)
-
-    stdout: StdioCollector {
-      id: streamOut
-      waitForEnd: false
-      onDataChanged: root.consume(this.text)
-    }
-
-    onExited: function(exitCode) {
-      if (root.state === "transcribing") {
-        // Short delay so the last stdout chunk is parsed before finish().
-        finishTimer.restart()
-      } else if (root.state === "recording") {
-        root.state = "error"
-        resetTimer.interval = errorMs
+    onNotification: body => root.notify("Dictation", body)
+    onStateChanged: {
+      if (state === "done" || state === "error") {
+        resetTimer.interval = state === "done" ? root.doneMs : root.errorMs
         resetTimer.restart()
       }
-    }
-  }
-
-  Process {
-    id: typer
-    property string text: ""
-    command: ["wtype", "-d", "1", "--", typer.text]
-    onExited: function(exitCode) {
-      if (root.state !== "typing") return
-      if (exitCode === 0) {
-        root.lastAction = "pasted"
-        if (Settings.ai.autoCopy) Quickshell.execDetached(["wl-copy", "--", typer.text])
-      } else {
-        root.lastAction = "copied"
-        Quickshell.execDetached(["wl-copy", "--", typer.text])
-        notify("Dictation", "Could not type into the focused window. Transcript copied to clipboard.")
-      }
-      root.state = "done"
-      resetTimer.interval = doneMs
-      resetTimer.restart()
     }
   }
 
@@ -406,13 +232,7 @@ Singleton {
   }
 
   Timer {
-    id: finishTimer
-    interval: 150
-    onTriggered: root.finish()
-  }
-
-  Timer {
     id: resetTimer
-    onTriggered: root.state = "idle"
+    onTriggered: utterance.dismissFeedback()
   }
 }
