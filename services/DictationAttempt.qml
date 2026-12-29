@@ -21,6 +21,9 @@ Scope {
   property bool streamBusy: false
   property bool typerBusy: false
   property bool streamFailed: false
+  property string provider: "deepgram"
+  property string model: ""
+  property string language: ""
   property string url: ""
   property string apiKey: ""
   property string committed: ""
@@ -55,6 +58,11 @@ Scope {
     if (!canStart) return
     generation++
     streamGeneration = generation
+    provider = options.provider || "deepgram"
+    model = provider === "elevenlabs"
+      ? (options.model === "scribe_v2" ? "scribe_v2_realtime" : options.model === "scribe_v3" ? "scribe_v3_live" : options.model)
+      : options.model
+    language = options.language
     url = streamUrl(options)
     apiKey = options.key
     committed = ""
@@ -80,7 +88,7 @@ Scope {
     state = "idle"
     committed = ""
     interim = ""
-    if (stream.processId > 0) stream.signal(15)
+    if (stream.processId > 0) stream.signal(provider === "elevenlabs" ? 2 : 15)
     if (typer.processId > 0) typer.signal(15)
   }
 
@@ -192,6 +200,18 @@ Scope {
     } catch (e) {
       return
     }
+    if (root.provider === "elevenlabs") {
+      const kind = message.message_type
+      if (kind === "partial_transcript") root.interim = message.text || ""
+      else if (kind === "committed_transcript") {
+        root.committed = (root.committed + " " + (message.text || "")).trim()
+        root.interim = ""
+      } else if (message.error || (kind && kind.endsWith("_error"))) {
+        root.streamFailed = true
+        stream.signal(2)
+      }
+      return
+    }
     if (message.type === "Error") {
       root.streamFailed = true
       stream.signal(15)
@@ -218,13 +238,14 @@ Scope {
 
   Process {
     id: stream
-    environment: ({ DEEPGRAM_API_KEY: root.apiKey })
-    // SIGTERM stops capture while the provider drains the remaining audio and results.
-    command: ["sh", "-c", `
+    environment: ({ DICTATION_API_KEY: root.apiKey })
+    command: root.provider === "elevenlabs"
+      ? ["python3", decodeURIComponent(Qt.resolvedUrl("elevenlabs_stream.py").toString().replace("file://", "")), root.model, root.language]
+      : ["sh", "-c", `
       trap 'pkill -P $$ -x pw-record; interrupted=1' TERM INT
       pw-record --container raw --latency=20ms --rate 16000 --channels 1 --format s16 - |
         { cat; head -c 48000 /dev/zero; sleep 0.4; } |
-        websocat -b "$1" -H="Authorization: Token $DEEPGRAM_API_KEY" &
+        websocat -b "$1" -H="Authorization: Token $DICTATION_API_KEY" &
       provider=$!
       while :; do
         interrupted=0
@@ -237,7 +258,8 @@ Scope {
 
     // Requests can arrive before QProcess has a PID; signal only after it starts.
     onStarted: {
-      if (root.streamGeneration !== root.generation || root.state === "transcribing") stream.signal(15)
+      if (root.streamGeneration !== root.generation) stream.signal(root.provider === "elevenlabs" ? 2 : 15)
+      else if (root.state === "transcribing") stream.signal(15)
     }
 
     stdout: StdioCollector {

@@ -22,7 +22,7 @@ class DictationLifecycleTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         services = self.root / "services"
         services.mkdir()
-        for name in ("Dictation.qml", "DictationAttempt.qml"):
+        for name in ("Dictation.qml", "DictationAttempt.qml", "elevenlabs_stream.py"):
             shutil.copy(ROOT / "services" / name, services / name)
         (self.root / "qmldir").write_text(
             "singleton Settings 1.0 Settings.qml\n"
@@ -34,6 +34,9 @@ import QtQuick
 import Quickshell
 Singleton {
   property QtObject ai: QtObject {
+    property string provider: "deepgram"
+    property string elevenlabsKey: "eleven-test-only"
+    property string elevenlabsModel: "scribe_v3_live"
     property string deepgramKey: "test-only"
     property string model: "test-model"
     property string language: "en"
@@ -51,6 +54,9 @@ import "."
 Scope {
   IpcHandler {
     target: "test"
+    function selectElevenLabs(): void { Settings.ai.provider = "elevenlabs" }
+    function selectDeepgram(): void { Settings.ai.provider = "deepgram" }
+    function autoLanguage(): void { Settings.ai.language = "multi" }
     function begin(): void { Dictation.begin() }
     function stop(): void { Dictation.stop() }
     function rapidCancel(): void { Dictation.begin(); Dictation.cancel() }
@@ -89,6 +95,22 @@ def send(text, final=False, fragmented=False):
     else:
         os.write(1, message)
 (root / "provider-started").touch()
+if "-t" in sys.argv:
+    (root / "stream-args").write_text(json.dumps(sys.argv[1:]))
+    def emit(kind, text=""):
+        print(json.dumps({"message_type": kind, "text": text}), flush=True)
+    emit("session_started")
+    emit("partial_transcript", "draft")
+    for line in sys.stdin:
+        chunk = json.loads(line)
+        if chunk.get("commit"):
+            (root / "final-commit").touch()
+            while (root / "drain-gate").exists():
+                time.sleep(.01)
+            if mode == "failure":
+                sys.exit(9)
+            emit("committed_transcript", "" if mode == "empty" else "ElevenLabs words")
+    sys.exit(0)
 if mode == "fragments":
     send('café {"quoted"}', True, True)
     send("provisional")
@@ -194,6 +216,67 @@ root = pathlib.Path(os.environ["DICTATION_TEST_ROOT"])
     def history(self):
         path = Path(self.snapshot()["history"])
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def begin_elevenlabs(self, mode):
+        self.call("selectElevenLabs")
+        (self.root / "mode").write_text(mode)
+        self.call("begin")
+        self.wait_for(lambda: (self.root / "recorder-started").exists())
+
+    def test_elevenlabs_stream_and_provider_snapshot(self):
+        self.begin_elevenlabs("final")
+        self.wait_for(lambda: self.snapshot()["text"] == "draft")
+        self.assertFalse((self.root / "typing-events").exists())
+        self.call("selectDeepgram")
+        self.call("stop")
+        self.wait_state("done")
+        entry = self.history()[0]
+        self.assertEqual(entry["provider"], "elevenlabs")
+        self.assertEqual(entry["model"], "scribe_v3_live")
+        self.assertEqual(entry["text"], "ElevenLabs words")
+        self.assertIsNone(entry["confidence"])
+        args = json.loads((self.root / "stream-args").read_text())
+        self.assertTrue(any("language_code=en" in arg for arg in args))
+        self.assertTrue(any("model_id=scribe_v3_live" in arg for arg in args))
+        self.assertTrue((self.root / "final-commit").exists())
+
+    def test_elevenlabs_auto_language_and_empty_audio(self):
+        self.call("autoLanguage")
+        self.begin_elevenlabs("empty")
+        self.call("stop")
+        self.assertEqual(self.wait_state("error")["error"], "No speech detected")
+        args = json.loads((self.root / "stream-args").read_text())
+        self.assertFalse(any("language_code=" in arg for arg in args))
+        self.assertEqual(self.history()[0]["status"], "empty")
+        self.assertFalse((self.root / "typing-events").exists())
+
+    def test_elevenlabs_cancel_recording_skips_commit(self):
+        self.begin_elevenlabs("final")
+        self.call("cancel")
+        time.sleep(.7)
+        self.assertEqual(self.snapshot()["state"], "idle")
+        self.assertFalse((self.root / "final-commit").exists())
+        self.assertEqual(self.history(), [])
+
+    def test_elevenlabs_failure_does_not_type(self):
+        self.begin_elevenlabs("failure")
+        self.call("stop")
+        self.assertEqual(self.wait_state("error")["error"], "Dictation connection failed")
+        self.assertEqual(self.history(), [])
+        self.assertFalse((self.root / "typing-events").exists())
+
+    def test_elevenlabs_cancel_during_commit_discards_results(self):
+        gate = self.root / "drain-gate"
+        gate.touch()
+        self.begin_elevenlabs("final")
+        self.call("stop")
+        self.wait_for(lambda: (self.root / "provider-started").exists())
+        self.call("cancel")
+        gate.unlink()
+        time.sleep(.7)
+        self.assertEqual(self.snapshot()["state"], "idle")
+        self.assertEqual(self.history(), [])
+        self.assertFalse((self.root / "typing-events").exists())
 
     def test_empty_retry_cancels_old_feedback_timer(self):
         self.begin("empty")

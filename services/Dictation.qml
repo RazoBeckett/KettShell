@@ -36,6 +36,7 @@ Singleton {
   // the stream use the same values even if Settings change mid recording.
   property double startMs: 0
   property double uploadStartMs: 0
+  property string snapProvider: "deepgram"
   property string snapModel: ""
   property string snapLanguage: ""
   property bool snapSmartFormat: true
@@ -62,8 +63,10 @@ Singleton {
 
   function begin(): void {
     if (!attempt.canStart) return
-    if (Settings.ai.deepgramKey.trim() === "") {
-      notify("Dictation", "Add a Deepgram API key in Settings > AI")
+    const elevenlabs = Settings.ai.provider === "elevenlabs"
+    const key = elevenlabs ? Settings.ai.elevenlabsKey : Settings.ai.deepgramKey
+    if (key.trim() === "") {
+      notify("Dictation", "Add a " + (elevenlabs ? "ElevenLabs" : "Deepgram") + " API key in Settings > AI")
       return
     }
     resetTimer.stop()
@@ -74,18 +77,22 @@ Singleton {
     root.speechStarted = false
     root.speechFrames = 0
     root.lastSpeechMs = root.startMs
-    root.snapModel = Settings.ai.model
+    root.snapProvider = elevenlabs ? "elevenlabs" : "deepgram"
+    root.snapModel = elevenlabs
+      ? (Settings.ai.elevenlabsModel === "scribe_v3" ? "scribe_v3_live" : Settings.ai.elevenlabsModel === "scribe_v2" ? "scribe_v2_realtime" : Settings.ai.elevenlabsModel)
+      : Settings.ai.model
     root.snapLanguage = Settings.ai.language
     root.snapSmartFormat = Settings.ai.smartFormat
     root.snapPunctuate = Settings.ai.punctuate
     root.snapConfidence = -1
     captureContext()
     attempt.start({
+      provider: root.snapProvider,
       model: root.snapModel,
       language: root.snapLanguage,
       smartFormat: root.snapSmartFormat,
       punctuate: root.snapPunctuate,
-      key: Settings.ai.deepgramKey
+      key: key
     })
   }
 
@@ -152,7 +159,7 @@ Singleton {
       language: root.snapLanguage,
       smartFormat: root.snapSmartFormat,
       punctuate: root.snapPunctuate,
-      provider: "deepgram",
+      provider: root.snapProvider,
       audioDurationMs: recMs,
       processingMs: processingMs,
       wordCount: countWords(text),
