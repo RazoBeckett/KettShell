@@ -8,6 +8,9 @@ ColumnLayout {
   id: root
   spacing: 4
 
+  readonly property bool elevenlabs: Settings.ai.provider === "elevenlabs"
+  readonly property string providerLabel: elevenlabs ? "ElevenLabs" : "Deepgram"
+  readonly property string providerKey: elevenlabs ? Settings.ai.elevenlabsKey : Settings.ai.deepgramKey
   property bool editingKey: false
   property real keyProgress: editingKey ? 1 : 0
   property bool showKey: false
@@ -100,17 +103,18 @@ ColumnLayout {
   }
 
   function commitKey(): void {
-    Settings.ai.deepgramKey = keyField.text.trim()
+    if (elevenlabs) Settings.ai.elevenlabsKey = keyField.text.trim()
+    else Settings.ai.deepgramKey = keyField.text.trim()
     editingKey = false
   }
 
   function cancelKey(): void {
-    keyField.text = Settings.ai.deepgramKey
+    keyField.text = root.providerKey
     editingKey = false
   }
 
   function startEditKey(): void {
-    keyField.text = Settings.ai.deepgramKey
+    keyField.text = root.providerKey
     keyField.cursorPosition = keyField.text.length
     editingKey = true
     keyField.forceActiveFocus()
@@ -176,12 +180,32 @@ ColumnLayout {
 
   Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Colors.border; Layout.topMargin: 6; Layout.bottomMargin: 2 }
 
+  SettingsRow {
+    title: "Provider"
+    subtitle: "Choose a speech-to-text provider"
+    Layout.fillWidth: true
+
+    OriginDropdown {
+      Layout.preferredWidth: 180
+      Layout.preferredHeight: 32
+      items: [{ id: "deepgram", label: "Deepgram" }, { id: "elevenlabs", label: "ElevenLabs" }]
+      currentIndex: root.elevenlabs ? 1 : 0
+      onToggled: value => open = value
+      onSelected: (index, item) => {
+        root.cancelKey()
+        root.showKey = false
+        Settings.ai.provider = item.id
+        keyField.text = root.providerKey
+      }
+    }
+  }
+
   ColumnLayout {
     Layout.fillWidth: true
     spacing: 6
 
     Label {
-      text: "Deepgram API key"
+      text: root.providerLabel + " API key"
       color: Colors.foreground
       weight: Font.DemiBold
       Layout.fillWidth: true
@@ -219,7 +243,7 @@ ColumnLayout {
           enabled: root.editingKey
           selectByMouse: true
           echoMode: root.showKey ? TextInput.Normal : TextInput.Password
-          text: Settings.ai.deepgramKey
+          text: root.providerKey
           verticalAlignment: TextInput.AlignVCenter
           color: Colors.foreground
           selectionColor: Colors.blue
@@ -332,57 +356,31 @@ ColumnLayout {
 
   SettingsRow {
     title: "Model"
-    subtitle: "Deepgram transcription model"
+    subtitle: root.providerLabel + " transcription model"
     Layout.fillWidth: true
     Layout.topMargin: 8
 
-    Flow {
-      id: flowBox
-      Layout.preferredWidth: 240
-      Layout.alignment: Qt.AlignVCenter
-      spacing: 6
-
-      Repeater {
-        model: ["nova-3", "nova-2", "enhanced", "base"]
-
-        delegate: Rectangle {
-          id: chip
-          required property string modelData
-          readonly property bool active: Settings.ai.model === modelData
-
-          width: chipLabel.implicitWidth + 16
-          height: 26
-          radius: Settings.rounding.sm
-          color: active ? Colors.blue : (chipMa.containsMouse ? Colors.card : Colors.transparent)
-          border.color: active ? Colors.blue : Colors.border
-          border.width: 1
-          Behavior on color { ColorAnimation { duration: 150 } }
-          Behavior on border.color { ColorAnimation { duration: 150 } }
-
-          Label {
-            id: chipLabel
-            anchors.centerIn: parent
-            text: chip.modelData
-            color: chip.active ? Colors.black : Colors.white
-            size: Typography.sizeXS
-            weight: Font.DemiBold
-          }
-
-          MouseArea {
-            id: chipMa
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: Settings.ai.model = chip.modelData
-          }
-        }
+    OriginDropdown {
+      Layout.preferredWidth: 180
+      Layout.preferredHeight: 32
+      items: (root.elevenlabs ? ["scribe_v3_live", "scribe_v2_realtime"] : ["nova-3", "nova-2", "enhanced", "base"])
+        .map(model => ({ id: model, label: model }))
+      currentIndex: {
+        const model = root.elevenlabs ? Settings.ai.elevenlabsModel : Settings.ai.model
+        const realtimeModel = model === "scribe_v3" ? "scribe_v3_live" : model === "scribe_v2" ? "scribe_v2_realtime" : model
+        return items.findIndex(item => item.id === realtimeModel)
+      }
+      onToggled: value => open = value
+      onSelected: (index, item) => {
+        if (root.elevenlabs) Settings.ai.elevenlabsModel = item.id
+        else Settings.ai.model = item.id
       }
     }
   }
 
   SettingsRow {
     title: "Language"
-    subtitle: "BCP-47 code like en or en-US; multi for auto-detect"
+    subtitle: root.elevenlabs ? "Language code like en or hi; multi for auto-detect" : "BCP-47 code like en or en-US; multi for auto-detect"
     Layout.fillWidth: true
 
     Rectangle {
@@ -437,6 +435,7 @@ ColumnLayout {
   }
 
   SettingsRow {
+    visible: !root.elevenlabs
     title: "Smart formatting"
     subtitle: "Deepgram cleans up numbers, dates, and paragraphs"
     Layout.fillWidth: true
@@ -448,6 +447,7 @@ ColumnLayout {
   }
 
   SettingsRow {
+    visible: !root.elevenlabs
     title: "Punctuation"
     subtitle: "Add punctuation to the transcript"
     Layout.fillWidth: true

@@ -91,6 +91,9 @@ Singleton {
       }
 
       property JsonObject ai: JsonObject {
+        property string provider: "deepgram"
+        property string elevenlabsKey: ""
+        property string elevenlabsModel: "scribe_v3_live"
         property string deepgramKey: ""
         property string model: "nova-3"
         property string language: "en"
